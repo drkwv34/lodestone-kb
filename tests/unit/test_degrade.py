@@ -1,6 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 from __future__ import annotations
 
+import json
+
+import pytest
+
 from lodestone.ask.pipeline import run_ask
 from lodestone.config import Config, Retrieval
 from lodestone.distill.apply import generate_card
@@ -46,14 +50,16 @@ def test_nfr_007_provider_failures_degrade(database, record_factory) -> None:
         del tool, args
         return type("R", (), {"hits": fused.hits, "notices": [], "packets": []})()
 
-    answer = run_ask(
-        "alpha?",
-        config=Config(),
-        connection=database,
-        handler=handler,
-        chat=BoomLLM(),
-        max_rounds=1,
-    )
-    assert "Provider error" in answer.text
-    assert "Partial evidence" in answer.text
-    assert answer.citations or "E" in answer.text
+    with pytest.raises(ProviderError) as raised:
+        run_ask(
+            "alpha?",
+            config=Config(),
+            connection=database,
+            handler=handler,
+            chat=BoomLLM(),
+            max_rounds=1,
+        )
+    assert str(raised.value) == "provider_unavailable"
+    assert raised.value.evidence
+    blob = json.dumps(raised.value.evidence, default=str)
+    assert "alpha" in blob

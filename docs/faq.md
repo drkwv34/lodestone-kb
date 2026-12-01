@@ -10,7 +10,17 @@ bench strategies run with no network.
 
 No. It is a 256-d feature hash for tests and offline demos. Bench reports
 state "hash embedder is not semantic" when it is used. Use an
-OpenAI-compatible embedder for semantic claims.
+OpenAI-compatible embedder for semantic claims. `--offline` search still
+includes that vec brute-force lane; it is not the NFR-001 lexical path.
+Set `retrieval.lanes` to omit `vec_card` / `vec_chunk` if you want
+lexical-only ranking. `ask` does not treat hash vec-only hits with
+`raw_score` 0 as evidence.
+
+## What happens if ask has no chat provider?
+
+Exit 3 (`provider_unavailable`) plus a partial evidence packet. Raw
+snippets are not copied into answer text. Use `--provider fake` for a
+local synthesis stub.
 
 ## Where do API keys go?
 

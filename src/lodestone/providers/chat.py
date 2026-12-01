@@ -9,7 +9,7 @@ import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Self
+from typing import Any, Self
 
 import httpx
 
@@ -22,7 +22,13 @@ FENCE = re.compile(r"^```(?:json)?\s*|\s*```$", re.I)
 
 
 class ProviderError(RuntimeError):
-    """Remote chat provider failed after retries."""
+    """Chat provider missing or failed after retries."""
+
+    def __init__(
+        self, message: str = "provider_unavailable", *, evidence: list[dict[str, Any]] | None = None
+    ) -> None:
+        super().__init__(message)
+        self.evidence = list(evidence or [])
 
 
 @dataclass(frozen=True)

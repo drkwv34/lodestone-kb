@@ -10,8 +10,8 @@ from typing import Any
 
 from lodestone.ask.executor import EvidenceItem, execute_calls, normalise
 from lodestone.ask.planner import build_catalog, fallback_plan, plan_calls
-from lodestone.ask.sufficiency import check_sufficiency
-from lodestone.ask.synthesis import heuristic_answer, synthesise, validate_citations
+from lodestone.ask.sufficiency import REFUSAL_TEXT, check_sufficiency, supporting_items
+from lodestone.ask.synthesis import synthesise
 from lodestone.config import Config
 from lodestone.providers.chat import ChatResult, ProviderError, estimate_tokens
 
@@ -74,10 +74,10 @@ def run_ask(
                 args.setdefault("project", project)
                 call["args"] = args
         logged.append(list(calls))
-        collected = normalise(collected + execute_calls(calls, handler))
+        collected = supporting_items(normalise(collected + execute_calls(calls, handler)))
         if not collected:
             return AskAnswer(
-                text="",
+                text=REFUSAL_TEXT,
                 citations=[],
                 rounds=used_rounds,
                 plan=plan,
@@ -88,11 +88,8 @@ def run_ask(
         try:
             draft, citations, unsupported, synthesised = synthesise(question, collected, chat)
         except ProviderError as extra:
-            fallback, citations, unsupported = validate_citations(
-                heuristic_answer(collected), collected
-            )
-            draft = f"Provider error: {extra}. Partial evidence: {fallback}"
-            synthesised = None
+            packets = [item.packet for item in collected]
+            raise ProviderError("provider_unavailable", evidence=packets) from extra
         _add_cost(cost, synthesised)
         if round_index >= rounds_limit - 1:
             break

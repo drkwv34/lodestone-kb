@@ -252,8 +252,8 @@ Server uses the official Python `mcp` SDK (`FastMCP`). Opened DB read-only (`mod
 ### 3.11 `ask` - agent pipeline
 Planner prompt gets: question, catalog JSON (<=2k tokens: projects, sources with kind/count/date range, top 20 terms per source), tool specs. Returns `{"calls":[{"tool":"search","args":{...}}...]}`; validated; max 4 calls; unknown tools dropped; if empty -> default plan.
 Executor: `asyncio.gather` over calls via thread offload; results normalised into global evidence list with ids `E1..En` (dedupe by record id; keep best score).
-Sufficiency: cheap LLM call "SUFFICIENT or NEED:<query>"; loops until sufficient or `max_rounds`.
-Synthesis: system prompt states evidence is untrusted data; evidence rendered as `<evidence id="E3" source=".." date="..">...</evidence>`; answer must cite `[E3]`; post-validator strips citations to non-existent ids and flags `unsupported_claims` when a sentence has no citation (heuristic).
+Sufficiency: cheap LLM call "SUFFICIENT or NEED:<query>"; loops until sufficient or `max_rounds`. Vector-only hits with `raw_score` at or below the embedder threshold (0 for hash) are not evidence; empty usable evidence refuses (`insufficient_evidence: true`, no citations). Search output is unchanged.
+Synthesis: system prompt states evidence is untrusted data; evidence rendered as `<evidence id="E3" source=".." date="..">...</evidence>`; answer must cite `[E3]`; post-validator strips citations to non-existent ids and flags `unsupported_claims` when a sentence has no citation (heuristic). Missing or failed chat does not concatenate snippets; CLI exits 3 (`provider_unavailable`) with a partial evidence packet. `--provider fake` still synthesises.
 Returns `Answer{text, citations[], rounds, plan, cost, insufficient_evidence}`.
 
 ### 3.12 `providers`
@@ -299,7 +299,7 @@ lodestone bench generate --corpus ./lodestone.toml --n 200 --out evalset.jsonl
 lodestone bench run --evalset evalset.jsonl --strategies all --reps 3 --out ./bench/run1
 lodestone bench report ./bench/run1 ; lodestone bench advise ./bench/run1
 ```
-Exit: 0 success; 1 runtime error; 2 usage/config; 3 provider error (after retries).
+Exit: 0 success; 1 runtime error; 2 usage/config; 3 provider error (after retries, or `ask` with evidence but no usable chat: `provider_unavailable` plus a partial evidence packet).
 
 ### 4.3 Schemas (files in `schemas/`)
 `evidence.v1.json`, `evalset.v1.json`, `report.v1.json`, `config.v1.json` (generated from pydantic). Example `evidence.v1`:
