@@ -10,6 +10,10 @@ after the first `0.1.0` release. See [docs/RELEASE.md](docs/RELEASE.md).
 
 ### Fixed
 
+- `ask` no longer treats hash vec-only hits with `raw_score` 0 as evidence.
+  Nonsense queries refuse with `insufficient_evidence`. Missing or failed chat
+  exits 3 (`provider_unavailable`) with a partial evidence packet instead of
+  concatenating snippets into the answer.
 - `search(explain=True)` emits nested `explain.lanes` so SDK and MCP packets
   validate against `Explain` (`extra="forbid"`).
 - Fused search with a kind filter lists the matching member (for example a

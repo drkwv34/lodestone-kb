@@ -29,7 +29,10 @@ Ranks are combined with weighted RRF (`k=60`), then recency decay, parent
 dedupe and a per-source cap. `--explain` shows lane contributions.
 `--lane NAME` runs a single lane. Embeddings stay off until
 `embed.provider` is `hash` or `openai_compat`, or until `--offline` swaps in
-the hash embedder.
+the hash embedder. That `--offline` hash vec brute-force lane is a demo
+path, not the NFR-001 lexical measurement (`fts_raw+fts_card+fts_rare`, no
+rerank). Set `retrieval.lanes` to drop `vec_card` / `vec_chunk` when you want
+lexical-only search.
 
 ## Projects and sources
 
@@ -48,6 +51,9 @@ providers are OpenAI-compatible HTTP only (`base_url`, `model`,
 ## Ask and MCP
 
 `lodestone ask` plans tool calls (`search`, `grep`, `who_knows`, `recent`),
-gathers evidence, and synthesises an answer with `[n]` citations. The MCP
+gathers evidence, and synthesises an answer with `[n]` citations. Hash
+vector-only hits with `raw_score` 0 do not count as evidence. With no chat
+provider, `ask` exits 3 (`provider_unavailable`) and returns a partial
+evidence packet instead of copying snippets into the answer. The MCP
 server exposes the same retrieval tools over stdio with the database opened
 read-only. Details: [mcp.md](mcp.md).

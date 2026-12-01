@@ -90,6 +90,17 @@ def ask_command(
         answer = Lodestone(configuration(config), offline=offline).ask(
             question, project=project, max_rounds=max_rounds, provider=provider
         )
+    except ProviderError as extra:
+        payload = {
+            "error": "provider_unavailable",
+            "evidence": list(getattr(extra, "evidence", []) or []),
+        }
+        if json_output:
+            typer.echo(json.dumps(payload, indent=2, default=str))
+        else:
+            typer.echo("error: provider_unavailable", err=True)
+            typer.echo(json.dumps({"evidence": payload["evidence"]}, indent=2, default=str))
+        raise typer.Exit(3) from extra
     except Caught as extra:
         fail("Ask", extra)
     if json_output:

@@ -7,7 +7,7 @@ import re
 from typing import Any
 
 from lodestone.ask.executor import EvidenceItem
-from lodestone.providers.chat import ChatResult
+from lodestone.providers.chat import ChatResult, ProviderError
 
 CITE = re.compile(r"\[(E?\d+)\]")
 HIERARCHY = (
@@ -53,13 +53,6 @@ def validate_citations(text: str, items: list[EvidenceItem]) -> tuple[str, list[
     return cleaned.strip(), kept, unsupported
 
 
-def heuristic_answer(items: list[EvidenceItem]) -> str:
-    parts = [f"{item.snippet} [{item.label}]" for item in items[:5] if item.snippet]
-    if not parts:
-        return "No supporting snippet is available."
-    return " ".join(parts)
-
-
 def synthesise(
     question: str,
     items: list[EvidenceItem],
@@ -67,11 +60,9 @@ def synthesise(
 ) -> tuple[str, list[str], bool, ChatResult | None]:
     if not items:
         return "", [], False, None
-    rendered = render_evidence(items)
     if chat is None:
-        text = heuristic_answer(items)
-        cleaned, citations, unsupported = validate_citations(text, items)
-        return cleaned, citations, unsupported, None
+        raise ProviderError("provider_unavailable")
+    rendered = render_evidence(items)
     messages = [
         {
             "role": "system",
@@ -87,6 +78,4 @@ def synthesise(
     ]
     result = chat.complete(messages, json_mode=False, op="synthesis")
     cleaned, citations, unsupported = validate_citations(result.text, items)
-    if not cleaned:
-        cleaned, citations, unsupported = validate_citations(heuristic_answer(items), items)
     return cleaned, citations, unsupported, result

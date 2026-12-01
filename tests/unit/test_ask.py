@@ -125,7 +125,7 @@ def test_fr_053_empty_evidence_refuses(tmp_path: Path) -> None:
         connection.close()
     assert kb.stats().records > 0
     assert answer.insufficient_evidence is True
-    assert answer.text == ""
+    assert answer.text == "Insufficient evidence to answer."
     assert answer.citations == []
 
 
