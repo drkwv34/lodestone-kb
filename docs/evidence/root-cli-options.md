@@ -48,3 +48,11 @@ AFTER args=['--db', '.../index.db', 'search', 'ERR_MANIFEST_TIMEOUT'] exit=0
 ```
 
 Full suite: 252 passed, coverage 91.85%.
+
+## PR CI (head `b668d43`)
+
+https://github.com/drkwv34/lodestone-kb/actions/runs/46552698040 — conclusion **success** (10/10 including macOS).
+
+## Merge
+
+`b3a0c5b080f885c11fc3a92a5056c9ea1f34a733` — `Merge pull request #21 from drkwv34/cursor/feat-root-cli-options-e142`
