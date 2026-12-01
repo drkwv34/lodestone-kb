@@ -8,6 +8,12 @@ after the first `0.1.0` release. See [docs/RELEASE.md](docs/RELEASE.md).
 
 ## [Unreleased]
 
+### Added
+
+- Root `--json`, `--offline`, `--project`, and `--db` on `lodestone`, inherited
+  by subcommands. A local option still wins. `--db` overrides
+  `workspace.db_path`. See [docs/cli.md](docs/cli.md) and decision 0012.
+
 ### Fixed
 
 - `ask` no longer treats hash vec-only hits with `raw_score` 0 as evidence.

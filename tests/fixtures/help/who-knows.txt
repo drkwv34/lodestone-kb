@@ -12,6 +12,7 @@
 │ --project          <str>                                                     │
 │ --limit            <int range> [x>=1]  [default: 5]                          │
 │ --json             <bool>                                                    │
+│ --db               <path>              Override workspace.db_path.           │
 │ --help             <bool>              Show this message and exit.           │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 

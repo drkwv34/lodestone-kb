@@ -37,7 +37,7 @@ Then, in any directory:
 
 ```sh
 lodestone init && lodestone source add docs --kind files --path ./docs
-lodestone sync --offline && lodestone search "ERR_MANIFEST_TIMEOUT" --explain
+lodestone --offline sync && lodestone --json search "ERR_MANIFEST_TIMEOUT" --explain
 ```
 
 `examples/quickstart.sh` runs that walkthrough against a temp workspace and is
@@ -76,10 +76,14 @@ Shipped CLI: `init`, `doctor`, `config show`, `source add/list/remove/sync`,
 `Lodestone.open`. Read-only MCP stdio server. Optional OpenAI-compatible chat
 and embeddings. Hash embedder is deterministic and **not semantic**.
 
+Root flags `--json`, `--offline`, `--project`, and `--db` may appear before or
+after the subcommand; a local option wins. `--db` overrides
+`workspace.db_path`. See [CLI flags](docs/cli.md).
+
 Guides: [concepts](docs/concepts.md) · [connectors](docs/connectors.md) ·
-[MCP](docs/mcp.md) · [bench](docs/bench.md) · [privacy](docs/privacy.md) ·
-[FAQ](docs/faq.md) · [provider presets](docs/providers.md) ·
-[release](docs/RELEASE.md)
+[CLI](docs/cli.md) · [MCP](docs/mcp.md) · [bench](docs/bench.md) ·
+[privacy](docs/privacy.md) · [FAQ](docs/faq.md) ·
+[provider presets](docs/providers.md) · [release](docs/RELEASE.md)
 
 ## MCP (Claude Code / Cursor)
 

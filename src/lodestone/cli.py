@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import json
-import os
 import sqlite3
 from dataclasses import asdict
 from pathlib import Path
@@ -16,13 +15,18 @@ from lodestone.bench.cli import bench_app
 from lodestone.cli_support import (
     Caught,
     ConfigOption,
+    DbOption,
     ask_command,
     configuration,
     fail,
+    inherit_flags,
     mcp_command,
     show_version,
+    source_add_command,
+    source_remove_command,
+    sources_list_command,
 )
-from lodestone.config import ConfigError, Source, redact
+from lodestone.config import ConfigError, redact
 from lodestone.ingest.reindex import reindex_workspace
 from lodestone.lanes.fts import LaneName
 from lodestone.lanes.scope import parse_metadata
@@ -37,10 +41,8 @@ from lodestone.workspace import (
     initialise,
     recent_workspace,
     search_result,
-    source_list,
     stats_workspace,
     sync_workspace,
-    update_source,
     who_knows_workspace,
 )
 
@@ -53,15 +55,24 @@ app.add_typer(config_app, name="config")
 
 @app.callback()
 def _root(
+    ctx: typer.Context,
     version: Annotated[
         bool, typer.Option("--version", callback=show_version, is_eager=True)
     ] = False,
+    json_output: Annotated[bool, typer.Option("--json")] = False,
+    offline: Annotated[bool, typer.Option("--offline")] = False,
+    project: Annotated[str | None, typer.Option("--project")] = None,
+    db: Annotated[Path | None, typer.Option("--db")] = None,
 ) -> None:
     """Lodestone local knowledge workspace."""
+    ctx.obj = {"json": json_output, "offline": offline, "project": project, "db": db}
 
 
 source_app = typer.Typer(no_args_is_help=True)
 app.add_typer(source_app, name="source")
+source_app.command("add")(source_add_command)
+source_app.command("list")(sources_list_command)
+source_app.command("remove")(source_remove_command)
 app.command("mcp")(mcp_command)
 app.command("ask")(ask_command)
 app.add_typer(bench_app, name="bench")
@@ -86,19 +97,27 @@ def init(path: Annotated[Path, typer.Argument()] = Path(".")) -> None:
 
 
 @config_app.command("show")
-def config_show(config: ConfigOption = Path("lodestone.toml")) -> None:
+def config_show(
+    ctx: typer.Context,
+    config: ConfigOption = Path("lodestone.toml"),
+    db: DbOption = None,
+) -> None:
     """Show resolved configuration as JSON with secret fields redacted."""
-    typer.echo(json.dumps(redact(configuration(config).model_dump(mode="json")), indent=2))
+    _, _, _, db = inherit_flags(ctx, db=db)
+    typer.echo(json.dumps(redact(configuration(config, db).model_dump(mode="json")), indent=2))
 
 
 @app.command()
 def doctor(
+    ctx: typer.Context,
     config: ConfigOption = Path("lodestone.toml"),
     deep: Annotated[bool, typer.Option("--deep")] = False,
     offline: Annotated[bool, typer.Option("--offline")] = False,
+    db: DbOption = None,
 ) -> None:
     """Probe runtime, schema, sqlite-vec, providers, and optional consistency."""
-    cfg = configuration(config)
+    _, offline, _, db = inherit_flags(ctx, offline=offline, db=db)
+    cfg = configuration(config, db)
     report = run_doctor(cfg, deep=deep, offline=offline)
     for line in report.lines:
         typer.echo(line)
@@ -110,6 +129,7 @@ def doctor(
 
 @app.command()
 def sync(
+    ctx: typer.Context,
     config: ConfigOption = Path("lodestone.toml"),
     project: Annotated[str | None, typer.Option()] = None,
     source: Annotated[list[str] | None, typer.Option()] = None,
@@ -117,9 +137,11 @@ def sync(
     provider: Annotated[str | None, typer.Option(help="fake or config.")] = None,
     refresh_cards: Annotated[bool, typer.Option("--refresh-cards")] = False,
     offline: Annotated[bool, typer.Option("--offline")] = False,
+    db: DbOption = None,
 ) -> None:
     """Sync files and thread JSONL sources; optionally purge missing items."""
-    cfg = configuration(config)
+    _, offline, project, db = inherit_flags(ctx, offline=offline, project=project, db=db)
+    cfg = configuration(config, db)
     try:
         report = sync_workspace(
             cfg,
@@ -143,9 +165,14 @@ def sync(
 
 
 @app.command()
-def cost(config: ConfigOption = Path("lodestone.toml")) -> None:
+def cost(
+    ctx: typer.Context,
+    config: ConfigOption = Path("lodestone.toml"),
+    db: DbOption = None,
+) -> None:
     """Summarise llm_log rows per operation using the configured price table."""
-    cfg = configuration(config)
+    _, _, _, db = inherit_flags(ctx, db=db)
+    cfg = configuration(config, db)
     try:
         typer.echo(json.dumps(cost_workspace(cfg), indent=2))
     except (OSError, sqlite3.Error, StorageError) as exc:
@@ -155,13 +182,16 @@ def cost(config: ConfigOption = Path("lodestone.toml")) -> None:
 
 @app.command("get")
 def get_record_cmd(
+    ctx: typer.Context,
     ref: Annotated[str, typer.Argument(help="Record id or ext_id.")],
     config: ConfigOption = Path("lodestone.toml"),
     source: Annotated[str | None, typer.Option()] = None,
     json_output: Annotated[bool, typer.Option("--json")] = False,
+    db: DbOption = None,
 ) -> None:
     """Return raw text beside the stored card so claims stay checkable."""
-    cfg = configuration(config)
+    json_output, _, _, db = inherit_flags(ctx, json_output, db=db)
+    cfg = configuration(config, db)
     try:
         view = get_workspace(cfg, ref, source)
     except KeyError as exc:
@@ -180,6 +210,7 @@ def get_record_cmd(
 
 @app.command()
 def search(
+    ctx: typer.Context,
     query: Annotated[str, typer.Argument(help="Words, quoted phrases, trailing prefix * or grep.")],
     config: ConfigOption = Path("lodestone.toml"),
     project: Annotated[str | None, typer.Option()] = None,
@@ -200,9 +231,11 @@ def search(
     regex: Annotated[bool, typer.Option("--regex")] = False,
     rerank: Annotated[bool, typer.Option("--rerank")] = False,
     provider: Annotated[str | None, typer.Option(help="fake or config.")] = None,
+    db: DbOption = None,
 ) -> None:
     """Fuse available lanes, or search one lane when --lane is set."""
-    cfg = configuration(config)
+    json_output, offline, project, db = inherit_flags(ctx, json_output, offline, project, db)
+    cfg = configuration(config, db)
     try:
         result = search_result(
             cfg,
@@ -269,6 +302,7 @@ def search(
 
 @app.command()
 def grep(
+    ctx: typer.Context,
     pattern: Annotated[str, typer.Argument()],
     config: ConfigOption = Path("lodestone.toml"),
     project: Annotated[str | None, typer.Option()] = None,
@@ -277,9 +311,11 @@ def grep(
     context: Annotated[int, typer.Option(min=0)] = 2,
     limit: Annotated[int, typer.Option(min=1)] = 20,
     json_output: Annotated[bool, typer.Option("--json")] = False,
+    db: DbOption = None,
 ) -> None:
     """Search raw record text with a literal or regex pattern."""
-    cfg = configuration(config)
+    json_output, _, project, db = inherit_flags(ctx, json_output, project=project, db=db)
+    cfg = configuration(config, db)
     try:
         result = grep_workspace(
             cfg,
@@ -306,14 +342,17 @@ def grep(
 
 @app.command("who-knows")
 def who_knows_cmd(
+    ctx: typer.Context,
     topic: Annotated[str, typer.Argument()],
     config: ConfigOption = Path("lodestone.toml"),
     project: Annotated[str | None, typer.Option()] = None,
     limit: Annotated[int, typer.Option(min=1)] = 5,
     json_output: Annotated[bool, typer.Option("--json")] = False,
+    db: DbOption = None,
 ) -> None:
     """Rank authors of records matching a topic."""
-    cfg = configuration(config)
+    json_output, _, project, db = inherit_flags(ctx, json_output, project=project, db=db)
+    cfg = configuration(config, db)
     try:
         people = who_knows_workspace(cfg, topic, project=project, limit=limit)
     except Caught as exc:
@@ -333,14 +372,17 @@ def who_knows_cmd(
 
 @app.command()
 def recent(
+    ctx: typer.Context,
     config: ConfigOption = Path("lodestone.toml"),
     project: Annotated[str | None, typer.Option()] = None,
     since: Annotated[str | None, typer.Option()] = None,
     limit: Annotated[int, typer.Option("--limit", "--n", min=1)] = 10,
     json_output: Annotated[bool, typer.Option("--json")] = False,
+    db: DbOption = None,
 ) -> None:
     """List the most recently updated records."""
-    cfg = configuration(config)
+    json_output, _, project, db = inherit_flags(ctx, json_output, project=project, db=db)
+    cfg = configuration(config, db)
     try:
         result = recent_workspace(cfg, project=project, since=since, limit=limit)
     except Caught as exc:
@@ -356,93 +398,23 @@ def recent(
 
 
 @app.command()
-def stats(config: ConfigOption = Path("lodestone.toml")) -> None:
+def stats(
+    ctx: typer.Context,
+    config: ConfigOption = Path("lodestone.toml"),
+    db: DbOption = None,
+) -> None:
     """Show record, source and query-log counts."""
-    cfg = configuration(config)
+    _, _, _, db = inherit_flags(ctx, db=db)
+    cfg = configuration(config, db)
     try:
         typer.echo(json.dumps(stats_workspace(cfg), indent=2))
     except Caught as exc:
         fail("Stats", exc)
 
 
-@source_app.command("add")
-def source_add(
-    name: Annotated[str, typer.Argument()],
-    path: Annotated[Path, typer.Option("--path")],
-    kind: Annotated[str, typer.Option()] = "files",
-    include: Annotated[list[str] | None, typer.Option()] = None,
-    exclude: Annotated[list[str] | None, typer.Option()] = None,
-    max_file_bytes: Annotated[int, typer.Option(min=1)] = 1024 * 1024,
-    project: Annotated[str | None, typer.Option()] = None,
-    config: ConfigOption = Path("lodestone.toml"),
-) -> None:
-    """Register a files or threads source and include it in the selected project."""
-    configuration(config)
-    try:
-        from lodestone.connectors.files import validate_patterns
-
-        validate_patterns((include or []) + (exclude or []))
-        if kind == "files" and not path.is_dir():
-            raise ValueError("files source path must be a directory")
-        if kind == "threads" and not path.is_file():
-            raise ValueError("threads source path must be a file")
-        try:
-            relative = Path(os.path.relpath(path.resolve(), config.resolve().parent))
-        except ValueError:
-            relative = path.resolve()
-        source = Source(
-            name=name,
-            kind=kind,
-            path=relative,
-            include=include or [],
-            exclude=exclude or [],
-            max_file_bytes=max_file_bytes,
-        )
-        update_source(config, name, source=source, project=project)
-    except ValueError as exc:
-        typer.echo(f"Configuration error: {exc}", err=True)
-        raise typer.Exit(2) from None
-    except (OSError, sqlite3.Error, StorageError) as exc:
-        typer.echo(f"Source error: {exc}", err=True)
-        raise typer.Exit(1) from None
-    typer.echo(f"Added source: {name}")
-
-
-@source_app.command("list")
-def sources_list(
-    config: ConfigOption = Path("lodestone.toml"),
-    project: Annotated[str | None, typer.Option()] = None,
-) -> None:
-    """List sources in the selected project as JSON."""
-    cfg = configuration(config)
-    try:
-        typer.echo(json.dumps(source_list(cfg, project)))
-    except ValueError as exc:
-        typer.echo(f"Configuration error: {exc}", err=True)
-        raise typer.Exit(2) from None
-
-
-@source_app.command("remove")
-def source_remove(
-    name: Annotated[str, typer.Argument()],
-    config: ConfigOption = Path("lodestone.toml"),
-    project: Annotated[str | None, typer.Option()] = None,
-) -> None:
-    """Remove a source, its memberships and all indexed records and derived data."""
-    configuration(config)
-    try:
-        update_source(config, name, project=project)
-    except ValueError as exc:
-        typer.echo(f"Configuration error: {exc}", err=True)
-        raise typer.Exit(2) from None
-    except (OSError, sqlite3.Error, StorageError) as exc:
-        typer.echo(f"Source error: {exc}", err=True)
-        raise typer.Exit(1) from None
-    typer.echo(f"Removed source: {name}")
-
-
 @source_app.command("sync")
 def source_sync(
+    ctx: typer.Context,
     name: Annotated[str | None, typer.Argument()] = None,
     config: ConfigOption = Path("lodestone.toml"),
     project: Annotated[str | None, typer.Option()] = None,
@@ -450,9 +422,11 @@ def source_sync(
     provider: Annotated[str | None, typer.Option()] = None,
     refresh_cards: Annotated[bool, typer.Option("--refresh-cards")] = False,
     offline: Annotated[bool, typer.Option("--offline")] = False,
+    db: DbOption = None,
 ) -> None:
     """Sync one source, or all sources in the selected project."""
     sync(
+        ctx,
         config=config,
         project=project,
         source=[name] if name is not None else None,
@@ -460,17 +434,21 @@ def source_sync(
         provider=provider,
         refresh_cards=refresh_cards,
         offline=offline,
+        db=db,
     )
 
 
 @app.command()
 def reindex(
+    ctx: typer.Context,
     config: ConfigOption = Path("lodestone.toml"),
     lanes: Annotated[list[str] | None, typer.Option("--lanes")] = None,
     offline: Annotated[bool, typer.Option("--offline")] = False,
+    db: DbOption = None,
 ) -> None:
     """Rebuild derived data from stored text without contacting sources."""
-    cfg = configuration(config)
+    _, offline, _, db = inherit_flags(ctx, offline=offline, db=db)
+    cfg = configuration(config, db)
     try:
         report = reindex_workspace(cfg, lanes=lanes or ["vec"], offline=offline)
     except ValueError as exc:

@@ -286,8 +286,8 @@ class Lodestone:
 ```
 lodestone init
 lodestone source add wiki --kind files --path ./docs --include "**/*.md"
-lodestone sync [--prune] [--dry-run] [--refresh-cards] [--offline]
-lodestone search "restore hangs after manifest load" --project default --limit 10 --explain --json
+lodestone [--json|--offline|--project NAME|--db PATH] sync [--prune] [--dry-run] [--refresh-cards] [--offline]
+lodestone --json search "restore hangs after manifest load" --project default --limit 10 --explain
 lodestone grep "ERR_[A-Z_]+" --regex --context 2
 lodestone get 42
 lodestone who-knows "checkpoint restore"
