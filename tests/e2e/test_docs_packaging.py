@@ -16,6 +16,7 @@ runner = CliRunner(env={"NO_COLOR": "1", "FORCE_COLOR": "0", "TERM": "dumb"})
 REQUIRED_DOCS = (
     "README.md",
     "docs/quickstart.md",
+    "docs/cli.md",
     "docs/concepts.md",
     "docs/connectors.md",
     "docs/mcp.md",

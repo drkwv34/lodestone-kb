@@ -14,6 +14,7 @@
 │ --provider            <str>   fake or config.                                │
 │ --offline             <bool>                                                 │
 │ --json                <bool>                                                 │
+│ --db                  <path>  Override workspace.db_path.                    │
 │ --help                <bool>  Show this message and exit.                    │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 
