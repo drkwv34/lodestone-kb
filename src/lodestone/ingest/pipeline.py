@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from itertools import chain
 
-from lodestone.chunking import code, markdown
+from lodestone.chunking import Chunk, code, markdown
 from lodestone.config import Chunks, Config, Source
 from lodestone.connectors.files import CODE_KINDS, RawItem
 from lodestone.connectors.plugins import connector_for
@@ -35,10 +35,13 @@ from lodestone.providers import Chat
 from lodestone.providers.chat import ChatResult
 from lodestone.storage.costs import log_call
 from lodestone.storage.registry import reconcile, register
+from lodestone.storage.terms import clear_idf_cache, prime_idf_cache
 from lodestone.vectors.embedder import Embedder
 from lodestone.vectors.openai_compat import OpenAICompatEmbedder
 
-__all__ = ["CHUNKER_VERSION", "SyncReport", "content_hash", "sync", "upsert"]
+__all__ = ["CHUNKER_VERSION", "FILE_BATCH_SIZE", "SyncReport", "content_hash", "sync", "upsert"]
+
+FILE_BATCH_SIZE = 64
 
 
 @dataclass
@@ -56,8 +59,17 @@ class SyncReport:
     max_concurrency: int = 0
 
 
+def _single_section_covers_file(children: list[Chunk], text: str) -> bool:
+    return len(children) == 1 and children[0].start == 0 and children[0].end == len(text)
+
+
 def upsert(
-    connection: sqlite3.Connection, source_id: int, item: RawItem, chunks: Chunks | None = None
+    connection: sqlite3.Connection,
+    source_id: int,
+    item: RawItem,
+    chunks: Chunks | None = None,
+    *,
+    autocommit: bool = True,
 ) -> tuple[bool, int]:
     cfg = chunks or Chunks()
     version = CHUNKER_VERSION + ":" + item.kind_hint + ":" + cfg.model_dump_json()
@@ -76,9 +88,12 @@ def upsert(
         if is_code
         else markdown.chunk(item.text, item.title, cfg)
     )
+    if not is_code and _single_section_covers_file(children, item.text):
+        children = []
     now = datetime.now(UTC).isoformat()
     updated = item.updated_at.isoformat()
-    with connection:
+
+    def write() -> int:
         connection.execute(
             "INSERT INTO records(source_id,ext_id,kind,title,text,context_prefix,metadata_json,"
             "content_hash,created_at,updated_at,indexed_at) VALUES(?,?,?,?,?,?,?,?,?,?,?) "
@@ -101,9 +116,11 @@ def upsert(
                 now,
             ),
         )
-        parent_id = connection.execute(
-            "SELECT id FROM records WHERE source_id=? AND ext_id=?", (source_id, item.ext_id)
-        ).fetchone()[0]
+        parent_id = int(
+            connection.execute(
+                "SELECT id FROM records WHERE source_id=? AND ext_id=?", (source_id, item.ext_id)
+            ).fetchone()[0]
+        )
         connection.execute("DELETE FROM embeddings WHERE record_id=?", (parent_id,))
         connection.execute("DELETE FROM records WHERE parent_id=?", (parent_id,))
         child_kind = "code" if is_code else "section"
@@ -127,7 +144,12 @@ def upsert(
                     now,
                 ),
             )
-    return True, int(parent_id)
+        return parent_id
+
+    if autocommit:
+        with connection:
+            return True, write()
+    return True, write()
 
 
 def _bind_embed_log(embedder: Embedder | None, connection: sqlite3.Connection) -> None:
@@ -159,6 +181,33 @@ def _needs_derived(connection: sqlite3.Connection, parent_id: int) -> bool:
 
 
 def _finish_derived(
+    connection: sqlite3.Connection,
+    parent_ids: list[int],
+    config: Config,
+    chat: Chat | None,
+    stats: CardStats,
+    *,
+    refresh_cards: bool,
+    embedder: Embedder | None,
+) -> int:
+    if not parent_ids:
+        return 0
+    prime_idf_cache(connection)
+    try:
+        return _finish_derived_body(
+            connection,
+            parent_ids,
+            config,
+            chat,
+            stats,
+            refresh_cards=refresh_cards,
+            embedder=embedder,
+        )
+    finally:
+        clear_idf_cache(connection)
+
+
+def _finish_derived_body(
     connection: sqlite3.Connection,
     parent_ids: list[int],
     config: Config,
@@ -332,26 +381,15 @@ def _sync_source(
         source_id = register(connection, source)
     changed = False
     seen: set[str] = set()
-    derived: list[int] = []
-    for item in chain([first] if first is not None else [], items):
-        seen.add(item.ext_id)
-        if source.kind == "threads":
-            wrote, parent_id = ingest_thread_lexical(connection, source_id, item, config)
-        else:
-            wrote, parent_id = upsert(connection, source_id, item, config.chunks)
-        maybe_crash()
-        derived.append(parent_id)
-        if wrote:
-            report.processed += 1
-            changed = True
-        else:
-            report.unchanged += 1
-    skipped = getattr(connector, "skipped", [])
-    report.skipped += len(skipped)
-    if derived:
+    thread_ids: list[int] = []
+    pending_files: list[RawItem] = []
+
+    def finish(parent_ids: list[int]) -> None:
+        if not parent_ids:
+            return
         seen_max = _finish_derived(
             connection,
-            derived,
+            parent_ids,
             config,
             chat,
             stats,
@@ -359,6 +397,46 @@ def _sync_source(
             embedder=embedder,
         )
         report.max_concurrency = max(report.max_concurrency, seen_max)
+
+    def flush_files() -> None:
+        nonlocal changed
+        if not pending_files:
+            return
+        ids: list[int] = []
+        with connection:
+            for item in pending_files:
+                wrote, parent_id = upsert(
+                    connection, source_id, item, config.chunks, autocommit=False
+                )
+                maybe_crash()
+                ids.append(parent_id)
+                if wrote:
+                    report.processed += 1
+                    changed = True
+                else:
+                    report.unchanged += 1
+        pending_files.clear()
+        finish(ids)
+
+    for item in chain([first] if first is not None else [], items):
+        seen.add(item.ext_id)
+        if source.kind == "threads":
+            wrote, parent_id = ingest_thread_lexical(connection, source_id, item, config)
+            maybe_crash()
+            thread_ids.append(parent_id)
+            if wrote:
+                report.processed += 1
+                changed = True
+            else:
+                report.unchanged += 1
+            continue
+        pending_files.append(item)
+        if len(pending_files) >= FILE_BATCH_SIZE:
+            flush_files()
+    flush_files()
+    finish(thread_ids)
+    skipped = getattr(connector, "skipped", [])
+    report.skipped += len(skipped)
     before = report.tombstoned + report.pruned
     remove_missing(
         connection,

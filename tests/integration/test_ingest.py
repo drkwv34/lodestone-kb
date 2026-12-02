@@ -56,7 +56,7 @@ def test_fr_014_resync_zero_writes_and_single_file_edit(
     assert sum(old != new for old, new in zip(before, after, strict=True)) == 1
     assert search(database, "ERR_MANIFEST_TIMEOUT", kinds=["doc"]) == []
     assert search(database, "ERR_REPLACED")[0].ext_id == "manifest.md"
-    assert document_count(database) == 8
+    assert document_count(database) == 4
     assert list(database.execute("SELECT * FROM llm_log")) == []
 
 
@@ -155,17 +155,17 @@ def test_fr_014_edit_counts_chunking_and_replaces_children_atomically(
     children = list(
         database.execute("SELECT seq,title,text FROM records WHERE parent_id=?", (parent,))
     )
-    assert children == [(0, "A", "# A\nnew_token\n")]
+    assert children == []
     assert database.execute("SELECT count(*) FROM embeddings").fetchone() == (0,)
     assert search(database, "retired_token") == []
-    assert database.execute("SELECT df FROM term_stats WHERE term='new_token'").fetchone() == (2,)
+    assert database.execute("SELECT df FROM term_stats WHERE term='new_token'").fetchone() == (1,)
     before = list(database.execute("SELECT * FROM records ORDER BY id"))
     stats = list(database.execute("SELECT * FROM term_stats ORDER BY term"))
     database.executescript(
         "CREATE TRIGGER reject_child BEFORE INSERT ON records WHEN new.kind='section' "
         "AND new.text LIKE '%FAIL%' BEGIN SELECT RAISE(ABORT,'injected failure'); END;"
     )
-    (root / "a.md").write_text("# A\nFAIL\n")
+    (root / "a.md").write_text("# A\nFAIL\n## Extra\nmore\n")
     with pytest.raises(sqlite3.IntegrityError, match="injected failure"):
         sync(database, config)
     assert list(database.execute("SELECT * FROM records ORDER BY id")) == before
@@ -189,7 +189,7 @@ def test_fr_014_tombstone_restore_prune_and_unavailable_root(
     file.unlink()
     report = sync(database, config)
     assert (report.tombstoned, report.pruned) == (1, 0)
-    assert database.execute("SELECT sum(tombstoned),count(*) FROM records").fetchone() == (2, 2)
+    assert database.execute("SELECT sum(tombstoned),count(*) FROM records").fetchone() == (1, 1)
     assert document_count(database) == 0
     assert search(database, "removed_word") == []
     assert database.execute("SELECT count(*) FROM term_stats").fetchone() == (0,)
@@ -201,11 +201,11 @@ def test_fr_014_tombstone_restore_prune_and_unavailable_root(
     assert database.execute("SELECT id FROM records WHERE parent_id IS NULL").fetchone() == (
         parent,
     )
-    assert len(search(database, "removed_word")) == 2
+    assert len(search(database, "removed_word")) == 1
     # A skipped file is not evidence of deletion.
     file.write_bytes(b"\x00binary")
     assert sync(database, config, prune=True).pruned == 0
-    assert len(search(database, "removed_word")) == 2
+    assert len(search(database, "removed_word")) == 1
     file.unlink()
     report = sync(database, config, prune=True)
     assert (report.tombstoned, report.pruned) == (1, 1)
@@ -264,4 +264,64 @@ def test_fr_014_incomplete_scan_preserves_missing_records(
     with pytest.raises(PermissionError, match="unreadable subtree"):
         sync(database, config, prune=True)
     assert list(database.execute("SELECT * FROM records ORDER BY id")) == before
-    assert len(search(database, "retained_token")) == 4
+    assert len(search(database, "retained_token")) == 2
+
+
+def test_fr_014_existing_index_single_section_rewrite(
+    database: sqlite3.Connection, tmp_path: Path
+) -> None:
+    root = tmp_path / "docs"
+    root.mkdir()
+    text = "plain heading-less body token\n"
+    (root / "note.txt").write_text(text, encoding="utf-8")
+    database.execute("INSERT INTO sources(name,kind,config_json) VALUES('docs','files','{}')")
+    source_id = int(database.execute("SELECT id FROM sources WHERE name='docs'").fetchone()[0])
+    now = "2026-01-01T00:00:00+00:00"
+    database.execute(
+        "INSERT INTO records(source_id,ext_id,kind,title,text,content_hash,created_at,"
+        "updated_at,indexed_at,derived_state) VALUES(?,?,?,?,?,?,?,?,?,?)",
+        (source_id, "note.txt", "doc", "note", text, "old-hash", now, now, now, "ok"),
+    )
+    parent = int(database.execute("SELECT id FROM records WHERE ext_id='note.txt'").fetchone()[0])
+    database.execute(
+        "INSERT INTO records(source_id,ext_id,parent_id,kind,seq,title,text,content_hash,"
+        "created_at,updated_at,indexed_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+        (
+            source_id,
+            "note.txt#section:0",
+            parent,
+            "section",
+            0,
+            "note",
+            text,
+            "old-hash",
+            now,
+            now,
+            now,
+        ),
+    )
+    database.commit()
+    assert search(database, "heading-less")
+    config = Config(sources=[Source(name="docs", kind="files", path=root)])
+    assert sync(database, config).processed == 1
+    assert database.execute("SELECT count(*) FROM records WHERE kind='section'").fetchone() == (0,)
+    assert search(database, "heading-less")
+    state = database.execute("SELECT derived_state FROM records WHERE ext_id='note.txt'").fetchone()
+    assert state == ("ok",)
+
+
+def test_fr_014_batched_file_sync_keeps_fts(database: sqlite3.Connection, tmp_path: Path) -> None:
+    from lodestone.storage.consistency import deep_errors
+
+    root = tmp_path / "docs"
+    root.mkdir()
+    count = 80
+    for index in range(count):
+        (root / f"{index}.txt").write_text(f"batch token {index}\n", encoding="utf-8")
+    config = Config(sources=[Source(name="docs", kind="files", path=root)])
+    assert sync(database, config).processed == count
+    assert database.execute("SELECT count(*) FROM records WHERE tombstoned=0").fetchone() == (
+        count,
+    )
+    assert database.execute("SELECT count(*) FROM records_fts").fetchone() == (count,)
+    assert deep_errors(database) == []
