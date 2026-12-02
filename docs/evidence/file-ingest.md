@@ -139,4 +139,9 @@ Main specs `fusion-search` and `chunkers-sources` received the delta (NFR-002 SH
 
 ## Main CI
 
-Filled after the post-archive push is green.
+Post-archive push `0d5559032830e8b877f1e970dceb3f08e3ccb6da`.
+
+```text
+https://github.com/drkwv34/lodestone-kb/actions/runs/46786833562
+conclusion: success (10/10 jobs, including macos-latest 3.12)
+```
