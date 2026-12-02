@@ -71,7 +71,7 @@ def test_fr_004_fr_003_fr_005_source_lifecycle_smoke(
                     "INSERT INTO embeddings VALUES(?,'chunk','local',1,X'00000000')", (record_id,)
                 )
         assert connection.execute("SELECT df FROM term_stats WHERE term='shared'").fetchone() == (
-            4,
+            2,
         )
         removed = runner.invoke(app, ["source", "remove", "wiki", *config_args])
         assert removed.exit_code == 0, removed.output
@@ -81,14 +81,16 @@ def test_fr_004_fr_003_fr_005_source_lifecycle_smoke(
         assert search_workspace(cfg, "wiki_unique") == []
         assert search_workspace(cfg, "code_unique")
         assert connection.execute("SELECT count(*) FROM embeddings").fetchone() == (0,)
+        placeholders = ",".join("?" * len(ids))
         assert connection.execute(
-            "SELECT count(*) FROM records WHERE id IN (?,?)", ids
+            f"SELECT count(*) FROM records WHERE id IN ({placeholders})",  # noqa: S608
+            ids,
         ).fetchone() == (0,)
         assert connection.execute(
             "SELECT count(*) FROM records_vocab WHERE term='wiki_unique'"
         ).fetchone() == (0,)
         assert connection.execute("SELECT df FROM term_stats WHERE term='shared'").fetchone() == (
-            2,
+            1,
         )
         assert (
             connection.execute("SELECT df FROM term_stats WHERE term='wiki_unique'").fetchone()
@@ -99,7 +101,8 @@ def test_fr_004_fr_003_fr_005_source_lifecycle_smoke(
         )
         assert connection.execute("SELECT count(*) FROM project_sources").fetchone() == (1,)
         assert connection.execute(
-            "SELECT count(*) FROM record_terms WHERE record_id IN (?,?)", ids
+            f"SELECT count(*) FROM record_terms WHERE record_id IN ({placeholders})",  # noqa: S608
+            ids,
         ).fetchone() == (0,)
         connection.execute("INSERT INTO records_fts(records_fts,rank) VALUES('integrity-check',1)")
     finally:
@@ -209,7 +212,7 @@ def test_fr_004_failed_registry_update_preserves_index(
         assert connection.execute("SELECT count(*) FROM project_sources").fetchone() == (1,)
         assert connection.execute(
             "SELECT df FROM term_stats WHERE term='retained_token'"
-        ).fetchone() == (2,)
+        ).fetchone() == (1,)
 
 
 def test_fr_004_register_thread_source_without_ingesting(tmp_path: Path) -> None:

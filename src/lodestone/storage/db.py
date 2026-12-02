@@ -6,7 +6,7 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 MIGRATIONS = Path(__file__).parent / "migrations"
 
 
@@ -79,6 +79,7 @@ def open_database(path: Path) -> sqlite3.Connection:
         check_version(connection)  # Refuse newer databases before changing any persistent setting.
         connection.execute("PRAGMA foreign_keys=ON")
         connection.execute("PRAGMA journal_mode=WAL")
+        connection.execute("PRAGMA synchronous=NORMAL")
         migrate(connection)
     except (sqlite3.Error, StorageError):
         connection.close()

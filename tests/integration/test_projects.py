@@ -76,7 +76,7 @@ def test_fr_004_toml_source_removal_reconciles_registry(database, tmp_path: Path
     (root / "file.md").write_text("retained_token")
     config = Config(sources=[Source(name="docs", kind="files", path=root)])
     sync(database, config)
-    assert database.execute("SELECT count(*) FROM records").fetchone() == (2,)
+    assert database.execute("SELECT count(*) FROM records").fetchone() == (1,)
     sync(database, Config())
     for query in (
         "SELECT count(*) FROM sources",

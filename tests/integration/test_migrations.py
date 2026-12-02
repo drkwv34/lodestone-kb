@@ -157,3 +157,55 @@ def test_fr_032_migration_0002_backfills_existing_v1(tmp_path: Path) -> None:
         connection.execute("INSERT INTO records_fts(records_fts,rank) VALUES('integrity-check',1)")
     finally:
         connection.close()
+
+
+def test_fr_014_migration_0004_marks_single_section_pending(tmp_path: Path) -> None:
+    from lodestone.lanes.fts import search
+
+    path = tmp_path / "legacy.db"
+    connection = sqlite3.connect(path)
+    try:
+        connection.execute("PRAGMA foreign_keys=ON")
+        for name in ("0001_init.sql", "0002_lexical.sql", "0003_card_fts.sql"):
+            connection.executescript((db.MIGRATIONS / name).read_text(encoding="utf-8"))
+        connection.execute("PRAGMA user_version=3")
+        connection.execute("INSERT INTO sources(name,kind,config_json) VALUES('docs','files','{}')")
+        source_id = int(connection.execute("SELECT id FROM sources").fetchone()[0])
+        now = "2026-01-01T00:00:00+00:00"
+        connection.execute(
+            "INSERT INTO records(source_id,ext_id,kind,title,text,content_hash,created_at,"
+            "updated_at,indexed_at,derived_state) VALUES(?,?,?,?,?,?,?,?,?,?)",
+            (source_id, "note.txt", "doc", "note", "legacy unique token", "h", now, now, now, "ok"),
+        )
+        parent = int(
+            connection.execute("SELECT id FROM records WHERE ext_id='note.txt'").fetchone()[0]
+        )
+        connection.execute(
+            "INSERT INTO records(source_id,ext_id,parent_id,kind,seq,title,text,content_hash,"
+            "created_at,updated_at,indexed_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+            (
+                source_id,
+                "note.txt#section:0",
+                parent,
+                "section",
+                0,
+                "note",
+                "legacy unique token",
+                "h",
+                now,
+                now,
+                now,
+            ),
+        )
+        connection.commit()
+        migrate(connection)
+        assert schema_version(connection) == SCHEMA_VERSION
+        assert connection.execute(
+            "SELECT derived_state FROM records WHERE ext_id='note.txt'"
+        ).fetchone() == ("pending",)
+        assert connection.execute(
+            "SELECT count(*) FROM records WHERE kind='section'"
+        ).fetchone() == (1,)
+        assert search(connection, "legacy unique")
+    finally:
+        connection.close()

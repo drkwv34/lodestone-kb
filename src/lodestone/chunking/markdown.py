@@ -8,7 +8,7 @@ import re
 from lodestone.chunking import Chunk, pack
 from lodestone.config import Chunks
 
-VERSION = "markdown-v1"
+VERSION = "markdown-v2"
 HEADING = re.compile(r"^ {0,3}(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$")
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 SETEXT = re.compile(r"^ {0,3}(=+|-+)[ \t]*$")
