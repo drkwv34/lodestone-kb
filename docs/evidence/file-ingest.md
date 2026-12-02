@@ -82,8 +82,61 @@ Required test coverage of 85% reached. Total coverage: 91.86%
 
 ## PR CI
 
-Filled after the pull request head is green.
+PR [#22](https://github.com/drkwv34/lodestone-kb/pull/22) head
+`f3a5af4cbdae5aa623a15b5fbf6565a1a02d7783`.
+
+```text
+https://github.com/drkwv34/lodestone-kb/actions/runs/46786014209
+conclusion: success (10/10 jobs, including macos-latest 3.12)
+```
 
 ## Merge
 
-Filled after the local `--no-ff` merge.
+Local `--no-ff` merge as Christian Agila, then pushed `origin/main`.
+
+```text
+$ git log -1 --format='%H %an <%ae> | %cn <%ce>'
+3b372ce845accaa1a38ce95f3a8c6321107b5548 Christian Agila <87576768+drkwv34@users.noreply.github.com> | Christian Agila <87576768+drkwv34@users.noreply.github.com>
+
+$ git log -1 --format=%B
+Merge pull request #22 from drkwv34/perf/file-ingest
+```
+
+## Archive (on main)
+
+```text
+$ openspec archive speed-up-file-ingest --yes --skip-specs
+Task status: ✓ Complete
+Skipping spec updates (--skip-specs flag provided).
+Change 'speed-up-file-ingest' archived as '2026-12-02-speed-up-file-ingest'.
+
+$ ruff format .
+360 files left unchanged
+
+$ openspec validate --all --strict
+✓ spec/beir-adapter
+✓ spec/bench-agentic-advise
+✓ spec/bench-formats-synth
+✓ spec/chunkers-sources
+✓ spec/docs-packaging
+✓ spec/fusion-search
+✓ spec/hardening
+✓ spec/lexical-search
+✓ spec/mcp-ask
+✓ spec/mcp-container
+✓ spec/providers-distillation
+✓ spec/repository-gates
+✓ spec/rerank-sdk-cli
+✓ spec/threads-bursts
+✓ spec/vector-lanes
+✓ spec/workspace-foundation
+Totals: 16 passed, 0 failed (16 items)
+```
+
+Main specs `fusion-search` and `chunkers-sources` received the delta (NFR-002 SHALL
+>= 200; single-section skip; existing indexes stay searchable). Archive used
+`--skip-specs` after those deltas were applied on main.
+
+## Main CI
+
+Filled after the post-archive push is green.
