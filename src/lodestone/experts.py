@@ -158,6 +158,7 @@ def packets_for(connection: sqlite3.Connection, hits: list[Hit]) -> list[dict[st
             "authors": authors if isinstance(authors, list) else [],
             "card": card if isinstance(card, dict) else None,
             "snippet": hit.snippet,
+            "highlights": [list(span) for span in hit.highlights],
         }
         packet: Evidence = packet_from_row(
             row, score=hit.score, lanes={"recent": LaneExplain(rank=1)}

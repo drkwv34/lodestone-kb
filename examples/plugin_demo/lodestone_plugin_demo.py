@@ -24,11 +24,16 @@ class NotesConnector:
         self.skipped.clear()
         for path in sorted(root.glob("*.note")):
             text = path.read_text(encoding="utf-8")
+            resolved = path.resolve()
             yield RawItem(
                 ext_id=path.name,
                 kind_hint="md",
                 title=path.stem,
                 text=text,
-                metadata={"path": path.name, "plugin": "notes"},
-                updated_at=datetime.fromtimestamp(path.stat().st_mtime, UTC),
+                metadata={
+                    "path": path.name,
+                    "plugin": "notes",
+                    "uri": resolved.as_uri(),
+                },
+                updated_at=datetime.fromtimestamp(resolved.stat().st_mtime, UTC),
             )

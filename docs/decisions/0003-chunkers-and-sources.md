@@ -30,8 +30,9 @@
    exist; names and source references are validated. Query source filters intersect
    project membership before SQL ordering/limits. Removing TOML sources reconciles
    the database on the next successful sync.
-7. Source mutations re-emit TOML values without retaining comments/formatting and
-   atomically replace the configuration through a private temporary sibling file.
+7. Source mutations patch only `[[sources]]` and `[[projects]]` with tomlkit so
+   comments and unrelated tables remain, then atomically replace the
+   configuration through a private temporary sibling file.
    SQLite mutations roll back if replacement fails. Configuration and SQLite do
    not share a crash-atomic commit; TOML remains authoritative for reconciliation.
    File sources can be synced; thread sources can be registered/listed/removed,

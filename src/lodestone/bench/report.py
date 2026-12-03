@@ -13,6 +13,7 @@ from lodestone.bench.schema import load_schema
 
 HASH_CAVEAT = "hash embedder is not semantic"
 METRIC_KEYS = ("recall@1", "recall@5", "recall@10", "recall@20", "mrr", "ndcg@10")
+TIMING_HEADING = "## Timing (non-deterministic)"
 
 
 def _cell(value: object) -> str:
@@ -130,8 +131,8 @@ def render_markdown(payload: dict[str, Any]) -> str:
         f"- embedder: {payload.get('embedder', '')}",
         "",
         "## Strategies",
-        _row(["strategy", "status", *METRIC_KEYS, "index_s", "index_bytes"]),
-        _row(["---"] * 10),
+        _row(["strategy", "status", *METRIC_KEYS, "index_bytes"]),
+        _row(["---"] * 9),
     ]
     for item in payload["strategies"]:
         lines.append(
@@ -140,7 +141,6 @@ def render_markdown(payload: dict[str, Any]) -> str:
                     item["name"],
                     item.get("status"),
                     *[item.get(key) for key in METRIC_KEYS],
-                    item.get("index_seconds"),
                     item.get("index_bytes"),
                 ]
             )
@@ -168,9 +168,9 @@ def render_markdown(payload: dict[str, Any]) -> str:
     lines.extend(
         [
             "",
-            "## Cost and latency",
-            _row(["strategy", "in_tokens", "out_tokens", "usd", "p50_ms", "p95_ms", "p99_ms"]),
-            _row(["---"] * 7),
+            "## Cost",
+            _row(["strategy", "in_tokens", "out_tokens", "usd"]),
+            _row(["---"] * 4),
         ]
     )
     for item in payload["cost_latency"]:
@@ -181,9 +181,27 @@ def render_markdown(payload: dict[str, Any]) -> str:
                     item.get("in_tokens"),
                     item.get("out_tokens"),
                     item.get("usd"),
+                ]
+            )
+        )
+    lines.extend(
+        [
+            "",
+            TIMING_HEADING,
+            _row(["strategy", "p50_ms", "p95_ms", "p99_ms", "index_s"]),
+            _row(["---"] * 5),
+        ]
+    )
+    by_index = {item["name"]: item.get("index_seconds") for item in payload["strategies"]}
+    for item in payload["cost_latency"]:
+        lines.append(
+            _row(
+                [
+                    item["strategy"],
                     item.get("p50_ms"),
                     item.get("p95_ms"),
                     item.get("p99_ms"),
+                    by_index.get(item["strategy"]),
                 ]
             )
         )
@@ -215,6 +233,23 @@ def render_markdown(payload: dict[str, Any]) -> str:
         lines.append("- none")
     lines.append("")
     return "\n".join(lines)
+
+
+def deterministic_body(markdown: str) -> str:
+    """Drop the header timestamp and the non-deterministic timing section."""
+    kept: list[str] = []
+    skipping = False
+    for line in markdown.splitlines()[2:]:
+        if line.startswith(TIMING_HEADING):
+            skipping = True
+            continue
+        if skipping:
+            if line.startswith("## "):
+                skipping = False
+            else:
+                continue
+        kept.append(line)
+    return "\n".join(kept)
 
 
 def write_report(
