@@ -75,4 +75,7 @@ Merge pull request #24 from drkwv34/feat/pypi-release
 
 Merge SHA: `d8ebb7a0ae3d08b273d68e303aee6b50ddb672c1`
 Archive: `openspec/changes/archive/2026-12-03-add-pypi-release/`
+Archive SHA: `8575ab7425c2a6fab7b9d81de49b57445c6a42d5`
 `openspec validate --all --strict`: 16 passed, 0 failed.
+Main post-archive CI: https://github.com/drkwv34/lodestone-kb/actions/runs/47012022060
+conclusion: success (10/10 jobs, including macOS). No tag, GitHub Release, or PyPI upload was created.
