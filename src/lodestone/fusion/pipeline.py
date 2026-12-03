@@ -94,6 +94,7 @@ def _hit_from_evidence(packet: Evidence, ext_id: str) -> Hit:
         lane=lane,
         updated_at=packet.updated_at,
         parent_id=None,
+        highlights=tuple((int(start), int(end)) for start, end in packet.highlights),
     )
 
 
@@ -245,8 +246,11 @@ def fused_search(
             metadata=row.get("metadata") if isinstance(row.get("metadata"), dict) else {},
         ):
             continue
-        if member in hits_by_id and hits_by_id[member].snippet:
-            row["snippet"] = hits_by_id[member].snippet
+        if member in hits_by_id:
+            matched = hits_by_id[member]
+            if matched.snippet:
+                row["snippet"] = matched.snippet
+            row["highlights"] = [list(span) for span in matched.highlights]
         lanes = {
             name: LaneExplain(
                 rank=contrib.rank,

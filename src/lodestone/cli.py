@@ -10,6 +10,8 @@ from pathlib import Path
 from typing import Annotated
 
 import typer
+from rich.console import Console
+from rich.text import Text
 
 from lodestone.bench.cli import bench_app
 from lodestone.cli_support import (
@@ -297,7 +299,11 @@ def search(
                 )
             else:
                 typer.echo(f"   explain: lane={hit.lane} rank={rank} score={hit.score:.6f}")
-        typer.echo(f"   {hit.snippet}")
+        snippet = Text(hit.snippet)
+        for start, end in hit.highlights:
+            if 0 <= start < end <= len(hit.snippet):
+                snippet.stylize("bold", start, end)
+        Console(highlight=False).print(Text.assemble("   ", snippet))
 
 
 @app.command()

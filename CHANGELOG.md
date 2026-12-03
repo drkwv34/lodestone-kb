@@ -10,6 +10,15 @@ after the first `0.1.0` release. See [docs/RELEASE.md](docs/RELEASE.md).
 
 ### Added
 
+- `tomlkit` patches only `[[sources]]` / `[[projects]]` so comments and other
+  tables survive `source add` / `source remove`.
+- Notes plugin records set `metadata.uri` to a `file://` URI, matching the
+  files connector. See [docs/connectors.md](docs/connectors.md).
+- Bench reports put wall-clock `p50_ms` / `index_seconds` under
+  **Timing (non-deterministic)**. `lodestone bench report DIR --check PATH`
+  compares the deterministic body. NFR-005 covers retrieval metrics.
+- Search `--json` includes raw `snippet` plus `highlights` character offsets.
+  Human output bolds matches without wrapping terms in `[brackets]`.
 - Root `--json`, `--offline`, `--project`, and `--db` on `lodestone`, inherited
   by subcommands. A local option still wins. `--db` overrides
   `workspace.db_path`. See [docs/cli.md](docs/cli.md) and decision 0012.
@@ -27,6 +36,8 @@ after the first `0.1.0` release. See [docs/RELEASE.md](docs/RELEASE.md).
 - Code chunking emits `if`/`for` (and similar) block children under their
   method even when the method is under `target_tokens`, matching FR-016 and
   `tests/fixtures/chunking/figure.json`.
+- Log redaction keeps `target_tokens` and `chars_per_token`; `api_key_env`
+  still prints `[REDACTED]`.
 
 ### Changed
 

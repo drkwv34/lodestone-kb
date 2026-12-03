@@ -38,11 +38,14 @@ prefix. A changed thread is replaced atomically (old bursts go away).
 
 Register a class on the `lodestone.connectors` entry-point group. The entry
 name is the source `kind`. `discover(config)` must yield items with
-`ext_id`, `kind_hint`, `text`, `metadata`, and `updated_at`.
+`ext_id`, `kind_hint`, `text`, `metadata`, and `updated_at`. File-backed
+plugins SHOULD set `metadata.uri` to a `file://` URI (the same form the
+files connector stores) so search hits and evidence packets can open the
+source path.
 
 `examples/plugin_demo/` is a complete plugin of at most 60 lines (`kind =
-"notes"`, `*.note` files). Install it with
-`pip install -e examples/plugin_demo` or load it from tests.
+"notes"`, `*.note` files). Each note gets `metadata.uri = file://...`.
+Install it with `pip install -e examples/plugin_demo` or load it from tests.
 
 ```toml
 [[sources]]

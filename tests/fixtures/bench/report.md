@@ -8,10 +8,10 @@ Generated: 2026-01-02T00:00:00+00:00
 - embedder: hash
 
 ## Strategies
-| strategy | status | recall@1 | recall@5 | recall@10 | recall@20 | mrr | ndcg@10 | index_s | index_bytes |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| classic-rag | ok | 0.500000 | 1.000000 | 1.000000 | 1.000000 | 0.500000 | 0.693426 | 1.250000 | 4096 |
-| lodestone-hybrid | skipped |  |  |  |  |  |  | 0.000000 | 0 |
+| strategy | status | recall@1 | recall@5 | recall@10 | recall@20 | mrr | ndcg@10 | index_bytes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| classic-rag | ok | 0.500000 | 1.000000 | 1.000000 | 1.000000 | 0.500000 | 0.693426 | 4096 |
+| lodestone-hybrid | skipped |  |  |  |  |  |  | 0 |
 
 ## Per category
 | strategy | category | recall@10 | mrr | ndcg@10 |
@@ -29,11 +29,17 @@ Generated: 2026-01-02T00:00:00+00:00
 | lodestone-hybrid | multi_source |  |  |  |
 | lodestone-hybrid | unanswerable |  |  |  |
 
-## Cost and latency
-| strategy | in_tokens | out_tokens | usd | p50_ms | p95_ms | p99_ms |
-| --- | --- | --- | --- | --- | --- | --- |
-| classic-rag | 0 | 0 | 0.000000 | 1.000000 | 2.000000 | 3.000000 |
-| lodestone-hybrid | 0 | 0 | 0.000000 | 0.000000 | 0.000000 | 0.000000 |
+## Cost
+| strategy | in_tokens | out_tokens | usd |
+| --- | --- | --- | --- |
+| classic-rag | 0 | 0 | 0.000000 |
+| lodestone-hybrid | 0 | 0 | 0.000000 |
+
+## Timing (non-deterministic)
+| strategy | p50_ms | p95_ms | p99_ms | index_s |
+| --- | --- | --- | --- | --- |
+| classic-rag | 1.000000 | 2.000000 | 3.000000 | 1.250000 |
+| lodestone-hybrid | 0.000000 | 0.000000 | 0.000000 | 0.000000 |
 
 ## Leakage
 - dropped: 0

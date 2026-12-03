@@ -34,6 +34,12 @@ workspace and drops questions whose token overlap with the gold record exceeds
 `report.json`. Interrupted runs resume from a cache keyed by strategy, config
 hash, corpus hash, and qid (zero duplicate LLM calls).
 
+NFR-005 goldens cover retrieval metrics (recall, MRR, nDCG) plus cost tokens
+and USD. Wall-clock `p50_ms` / `index_seconds` (and sibling latency columns)
+live under **Timing (non-deterministic)** and are omitted from the
+deterministic body. `lodestone bench report DIR --check PATH` compares those
+bodies and ignores timing.
+
 ## Strategies
 
 `classic-rag`, `bm25-chunks`, `hybrid-chunks`, `lodestone-lexical`,

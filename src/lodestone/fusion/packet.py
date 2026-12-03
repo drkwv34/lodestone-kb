@@ -52,6 +52,7 @@ class Evidence(BaseModel):
     title: str
     uri: str = ""
     snippet: str = ""
+    highlights: list[tuple[int, int]] = Field(default_factory=list)
     text: str | None = None
     score: float
     lanes: dict[str, LaneExplain] = Field(default_factory=dict)
@@ -131,6 +132,11 @@ def packet_from_row(
         title=str(row.get("title") or ""),
         uri=str(row.get("uri") or ""),
         snippet=str(row.get("snippet") or ""),
+        highlights=[
+            (int(span[0]), int(span[1]))
+            for span in row.get("highlights") or []
+            if isinstance(span, list | tuple) and len(span) == 2
+        ],
         text=str(row["text"]) if include_text and row.get("text") is not None else None,
         score=score,
         lanes=lanes,

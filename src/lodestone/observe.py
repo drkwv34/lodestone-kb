@@ -22,16 +22,19 @@ KEYLIKE = re.compile(r"(?i)\b(sk-[A-Za-z0-9_-]{8,}|ghp_[A-Za-z0-9]{8,}|Bearer\s+
 _CONFIGURED = False
 
 
+def secret_field(name: object) -> bool:
+    """Match api_key*, *secret*, *_token, or exact token; skip chunk-size keys."""
+    key = str(name).lower()
+    if key == "chars_per_token" or key.endswith("_tokens"):
+        return False
+    return key == "token" or key.startswith("api_key") or "secret" in key or key.endswith("_token")
+
+
 def scrub(value: object) -> object:
     """Redact secret assignments and key-shaped tokens from log payloads."""
     if isinstance(value, dict):
         return {
-            key: (
-                "[REDACTED]"
-                if re.search(r"key|token|secret|password", str(key), re.I)
-                else scrub(item)
-            )
-            for key, item in value.items()
+            key: "[REDACTED]" if secret_field(key) else scrub(item) for key, item in value.items()
         }
     if isinstance(value, list):
         return [scrub(item) for item in value]

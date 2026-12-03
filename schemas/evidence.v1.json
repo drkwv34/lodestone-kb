@@ -27,6 +27,15 @@
     "title": { "type": "string" },
     "uri": { "type": "string" },
     "snippet": { "type": "string" },
+    "highlights": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 2,
+        "items": { "type": "integer" }
+      }
+    },
     "text": { "type": ["string", "null"] },
     "score": { "type": "number" },
     "lanes": {

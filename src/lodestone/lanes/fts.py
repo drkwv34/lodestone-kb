@@ -21,32 +21,57 @@ LANE_COLUMNS: dict[LaneName, str] = {
     "fts_card": "norm_text",
     "fts_rare": "title text",
 }
+SNIPPET_START = "\x1e"
+SNIPPET_END = "\x1f"
 LANE_SQL: dict[LaneName, tuple[str, str]] = {
     "fts_raw": (
         "SELECT r.id,r.ext_id,s.name,r.kind,r.title,r.metadata_json,"
-        "snippet(records_fts,1,'[',']',' … ',32),bm25(records_fts,3.0,1.0),r.updated_at,"
-        "r.parent_id "
+        "snippet(records_fts,1,char(30),char(31),' … ',32),bm25(records_fts,3.0,1.0),"
+        "r.updated_at,r.parent_id "
         "FROM records_fts JOIN records r ON r.id=records_fts.rowid "
         "JOIN sources s ON s.id=r.source_id WHERE ",
         " ORDER BY bm25(records_fts,3.0,1.0),r.updated_at DESC,r.id LIMIT ?",
     ),
     "fts_card": (
         "SELECT r.id,r.ext_id,s.name,r.kind,r.title,r.metadata_json,"
-        "snippet(records_card_fts,0,'[',']',' … ',32),bm25(records_card_fts),r.updated_at,"
-        "r.parent_id "
+        "snippet(records_card_fts,0,char(30),char(31),' … ',32),bm25(records_card_fts),"
+        "r.updated_at,r.parent_id "
         "FROM records_card_fts JOIN records r ON r.id=records_card_fts.rowid "
         "JOIN sources s ON s.id=r.source_id WHERE ",
         " ORDER BY bm25(records_card_fts),r.updated_at DESC,r.id LIMIT ?",
     ),
     "fts_rare": (
         "SELECT r.id,r.ext_id,s.name,r.kind,r.title,r.metadata_json,"
-        "snippet(records_fts,1,'[',']',' … ',32),bm25(records_fts,3.0,1.0),r.updated_at,"
-        "r.parent_id "
+        "snippet(records_fts,1,char(30),char(31),' … ',32),bm25(records_fts,3.0,1.0),"
+        "r.updated_at,r.parent_id "
         "FROM records_fts JOIN records r ON r.id=records_fts.rowid "
         "JOIN sources s ON s.id=r.source_id WHERE ",
         " ORDER BY bm25(records_fts,3.0,1.0),r.updated_at DESC,r.id LIMIT ?",
     ),
 }
+
+
+def parse_snippet(marked: str) -> tuple[str, tuple[tuple[int, int], ...]]:
+    """Strip opaque FTS markers and return raw text plus highlight offsets."""
+    pieces: list[str] = []
+    highlights: list[tuple[int, int]] = []
+    index = 0
+    while index < len(marked):
+        start = marked.find(SNIPPET_START, index)
+        if start < 0:
+            pieces.append(marked[index:])
+            break
+        pieces.append(marked[index:start])
+        end = marked.find(SNIPPET_END, start + 1)
+        if end < 0:
+            pieces.append(marked[start + 1 :])
+            break
+        fragment = marked[start + 1 : end]
+        begin = sum(len(part) for part in pieces)
+        pieces.append(fragment)
+        highlights.append((begin, begin + len(fragment)))
+        index = end + 1
+    return "".join(pieces), tuple(highlights)
 
 
 def quote(term: str) -> str:
@@ -88,6 +113,7 @@ class Hit:
     lane: LaneName
     updated_at: str
     parent_id: int | None = None
+    highlights: tuple[tuple[int, int], ...] = ()
 
 
 def search(
@@ -127,19 +153,23 @@ def search(
     where = [match, *extra]
     parameters: list[object] = [expression, *extra_params, limit]
     sql = prefix + " AND ".join(where) + suffix
-    return [
-        Hit(
-            id=row[0],
-            ext_id=row[1],
-            source=row[2],
-            kind=row[3],
-            title=row[4],
-            uri=str(json.loads(row[5]).get("uri", "")),
-            snippet=row[6],
-            score=-float(row[7]),
-            lane=lane,
-            updated_at=row[8],
-            parent_id=None if row[9] is None else int(row[9]),
+    hits: list[Hit] = []
+    for row in connection.execute(sql, parameters):
+        snippet, highlights = parse_snippet(str(row[6] or ""))
+        hits.append(
+            Hit(
+                id=row[0],
+                ext_id=row[1],
+                source=row[2],
+                kind=row[3],
+                title=row[4],
+                uri=str(json.loads(row[5]).get("uri", "")),
+                snippet=snippet,
+                score=-float(row[7]),
+                lane=lane,
+                updated_at=row[8],
+                parent_id=None if row[9] is None else int(row[9]),
+                highlights=highlights,
+            )
         )
-        for row in connection.execute(sql, parameters)
-    ]
+    return hits

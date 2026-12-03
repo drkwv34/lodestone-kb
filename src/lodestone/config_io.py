@@ -1,54 +1,81 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Validated TOML registry updates; unrelated configuration values are preserved."""
+"""Validated TOML registry updates; unrelated comments and tables are preserved."""
 
 from __future__ import annotations
 
-import json
 import os
 import tempfile
 import tomllib
-from datetime import date, datetime
 from pathlib import Path
+from typing import Any
+
+import tomlkit
+from tomlkit.items import AoT, Table
 
 from lodestone.config import Config
 
 
-def value(item: object) -> str:
-    if isinstance(item, bool):
-        return "true" if item else "false"
-    if isinstance(item, (date, datetime)):
-        return item.isoformat()
-    if isinstance(item, (str, int, float)):
-        return json.dumps(item, ensure_ascii=False)
-    if isinstance(item, list):
-        return "[" + ", ".join(value(part) for part in item) + "]"
-    if isinstance(item, dict):
-        return (
-            "{ "
-            + ", ".join(
-                f"{json.dumps(str(key))} = {value(part)}"
-                for key, part in item.items()
-                if part is not None
-            )
-            + " }"
-        )
-    raise ValueError("unsupported TOML value")
+def _table(data: dict[str, Any]) -> Table:
+    table = tomlkit.table()
+    for key, item in data.items():
+        if item is None:
+            continue
+        table[key] = item
+    return table
+
+
+def _fill_table(table: Table, data: dict[str, Any]) -> None:
+    for key in list(table.keys()):
+        if key not in data or data[key] is None:
+            del table[key]
+    for key, item in data.items():
+        if item is None:
+            continue
+        table[key] = item
+
+
+def _sync_aot(document: tomlkit.TOMLDocument, key: str, rows: list[dict[str, Any]]) -> None:
+    wanted = {str(row["name"]): row for row in rows}
+    existing = document.get(key)
+    if not isinstance(existing, AoT):
+        items = tomlkit.aot()
+        for row in rows:
+            items.append(_table(row))
+        document[key] = items
+        return
+    present: set[str] = set()
+    remove: list[int] = []
+    for index, table in enumerate(existing):
+        name = str(table.get("name") or "")
+        if name in wanted:
+            _fill_table(table, wanted[name])
+            present.add(name)
+        else:
+            remove.append(index)
+    for index in reversed(remove):
+        del existing[index]
+    for row in rows:
+        if str(row["name"]) not in present:
+            existing.append(_table(row))
 
 
 def registry_text(path: Path, config: Config) -> str:
-    """Re-emit TOML values, replacing only source/project arrays (comments are not retained)."""
+    """Replace only source/project arrays; comments and other tables stay."""
     config.validate_registry()
-    with path.open("rb") as stream:
-        data = tomllib.load(stream)
-    data["sources"] = [
-        source.model_dump(mode="json", exclude_none=True) for source in config.sources
-    ]
-    data["projects"] = [project.model_dump(mode="json") for project in config.projects]
-    result = (
-        "# SPDX-License-Identifier: Apache-2.0\n"
-        + "\n".join(f"{json.dumps(key)} = {value(item)}" for key, item in data.items())
-        + "\n"
+    document = tomlkit.parse(path.read_text(encoding="utf-8"))
+    _sync_aot(
+        document,
+        "sources",
+        [source.model_dump(mode="json", exclude_none=True) for source in config.sources],
     )
+    _sync_aot(
+        document,
+        "projects",
+        [project.model_dump(mode="json") for project in config.projects],
+    )
+    result = document.as_string()
+    if not result.endswith("\n"):
+        result += "\n"
     Config.model_validate(tomllib.loads(result)).validate_registry()
     return result
 

@@ -14,7 +14,7 @@ from lodestone.bench.advise import advise
 from lodestone.bench.beir import BeirError, import_beir
 from lodestone.bench.evalset import EvalsetError
 from lodestone.bench.questions import DEFAULT_LEAKAGE_MAX, dump_evalset, generate_from_config
-from lodestone.bench.report import write_report
+from lodestone.bench.report import deterministic_body, write_report
 from lodestone.bench.runner import load_run, run_bench
 from lodestone.bench.strategies import DEFAULT_CONTEXT_BUDGET
 from lodestone.bench.synth import generate
@@ -120,10 +120,23 @@ def run_cmd(
 
 
 @bench_app.command("report")
-def report_cmd(run_dir: Annotated[Path, typer.Argument()]) -> None:
+def report_cmd(
+    run_dir: Annotated[Path, typer.Argument()],
+    check: Annotated[
+        Path | None,
+        typer.Option("--check", help="Compare deterministic bodies, ignoring wall-clock timing."),
+    ] = None,
+) -> None:
     """Render report.md and report.json from a previous run directory."""
     try:
         markdown_path, _payload = write_report(run_dir)
+        if check is not None:
+            expected = check / "report.md" if check.is_dir() else check
+            got = markdown_path.read_text(encoding="utf-8")
+            want = expected.read_text(encoding="utf-8")
+            if deterministic_body(got) != deterministic_body(want):
+                typer.echo("deterministic report body mismatch", err=True)
+                raise typer.Exit(1) from None
     except (OSError, ValueError, KeyError) as extra:
         _fail("Report", extra)
     typer.echo(str(markdown_path))
