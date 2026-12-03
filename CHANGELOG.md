@@ -10,6 +10,12 @@ after the first `0.1.0` release. See [docs/RELEASE.md](docs/RELEASE.md).
 
 ### Added
 
+- `.github/workflows/release.yml` publishes sdist + wheel to PyPI with
+  trusted publishing (`pypa/gh-action-pypi-publish`, OIDC, environment
+  `pypi`) on a `v*` tag or a published GitHub Release. README documents
+  `pip install lodestone-kb`. See [docs/RELEASE.md](docs/RELEASE.md) and
+  [decision 0014](docs/decisions/0014-trusted-pypi-publish.md). This
+  changelog entry does not tag or upload.
 - `tomlkit` patches only `[[sources]]` / `[[projects]]` so comments and other
   tables survive `source add` / `source remove`.
 - Notes plugin records set `metadata.uri` to a `file://` URI, matching the

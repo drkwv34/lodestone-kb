@@ -121,8 +121,25 @@ def test_fr_mcp_dockerfile_entrypoint() -> None:
     assert (ROOT / "docs/decisions/0008-release-candidate.md").is_file()
 
 
-def test_release_workflow_has_no_pypi_publish() -> None:
+def test_release_workflow_publishes_with_trusted_publisher() -> None:
     text = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
-    assert "pypi" not in text.lower()
-    assert "draft: true" in text
     assert "python -m build" in text
+    assert "draft: true" in text
+    assert "pypa/gh-action-pypi-publish" in text
+    assert "id-token: write" in text
+    assert "skip-existing" in text
+    assert "v*" in text
+    assert "published" in text
+    assert "pypi" in text.lower()
+    env_block = text.lower()
+    assert "environment:" in env_block
+    assert "name: pypi" in env_block or "environment: pypi" in env_block
+
+
+def test_readme_documents_pip_install_lodestone_kb() -> None:
+    text = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "pip install lodestone-kb" in text
+    lowered = text.lower()
+    assert "automatic pypi publishing" not in lowered
+    assert "not on pypi" not in lowered
+    assert "nothing is uploaded to pypi" not in lowered

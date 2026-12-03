@@ -21,9 +21,14 @@ project, not affiliated with Cerebras.
 
 ## Quickstart (offline, 2 minutes)
 
-Python 3.11+ with SQLite FTS5. The intended install is `pip install lodestone-kb`
-once a release is published. This tree is `0.1.0rc1` and is **not** on PyPI
-yet; install from source:
+Python 3.11+ with SQLite FTS5.
+
+```sh
+pip install lodestone-kb
+```
+
+Optional sqlite-vec extra: `pip install 'lodestone-kb[vec]'`. For development
+from a clone:
 
 ```sh
 git clone https://github.com/drkwv34/lodestone-kb.git
@@ -124,9 +129,9 @@ chat and embedding clients. See [docs/privacy.md](docs/privacy.md).
 
 See [the delivery plan](docs/spec/03-delivery-plan.md) and
 [progress](docs/PROGRESS.md). Live Slack ingestion, distributed storage, a web
-UI, and automatic PyPI publishing are out of scope. A tag-triggered GitHub
-Release builds wheel + sdist artifacts; nothing is uploaded to PyPI
-automatically.
+UI are out of scope. A tag matching `v*` or a published GitHub Release
+builds wheel + sdist and uploads them to PyPI with trusted publishing
+(OIDC, environment `pypi`). See [docs/RELEASE.md](docs/RELEASE.md).
 
 ## Contributing
 

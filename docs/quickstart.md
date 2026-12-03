@@ -13,8 +13,14 @@ machine when following the offline walkthrough below (NFR-013). CI runs
 
 ## Install
 
-A published release will install with `pip install lodestone-kb`. This
-repository is version `0.1.0rc1` and is not on PyPI. From a clone:
+Install the published package:
+
+```sh
+pip install lodestone-kb
+```
+
+Optional sqlite-vec extra: `pip install 'lodestone-kb[vec]'`. This repository
+is version `0.1.0rc1`. For development from a clone:
 
 ```sh
 python -m venv .venv

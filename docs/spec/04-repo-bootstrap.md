@@ -143,7 +143,7 @@ jobs:
         with: { python-version: "3.12" }
       - run: pip install -e ".[dev,vec]" && pip-licenses --format=markdown --fail-on="GPL;AGPL"
 ```
-Coverage gate is raised per the delivery plan (set repo variable `COV_GATE` to 70, 80, 85 at workspace foundation, distillation cards, and MCP and ask). The `release.yml` workflow (docs and packaging) builds wheel+sdist on tags `v*`, uploads them as workflow artifacts and a draft GitHub release; it contains **no** PyPI publish step.
+Coverage gate is raised per the delivery plan (set repo variable `COV_GATE` to 70, 80, 85 at workspace foundation, distillation cards, and MCP and ask). The `release.yml` workflow builds wheel+sdist on tags `v*` or a published GitHub Release, uploads them as workflow artifacts and a draft GitHub release on tag pushes, and publishes to PyPI with trusted publishing (`id-token: write`, environment `pypi`).
 
 ## 5. README skeleton
 ```markdown

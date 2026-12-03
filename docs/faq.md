@@ -37,13 +37,15 @@ provider-specific clients.
 
 ## Can I publish to PyPI from CI?
 
-No. Tag workflow `.github/workflows/release.yml` builds wheel + sdist,
-uploads GitHub Actions artifacts, and opens a **draft** GitHub Release. It
-does not publish to PyPI.
+Yes. `.github/workflows/release.yml` builds wheel + sdist on a `v*` tag or
+a published GitHub Release, then uploads with PyPI trusted publishing
+(OIDC, environment `pypi`). It also opens a **draft** GitHub Release on
+tag pushes. No PyPI token is stored in git. Tagging is a maintainer
+action; see [RELEASE.md](RELEASE.md).
 
 ## How stable is the public API?
 
-Version `0.1.0rc1` is a release candidate, not a PyPI publish. After `0.1.0`, the SDK, MCP tool
+Version `0.1.0rc1` is a release candidate. After `0.1.0`, the SDK, MCP tool
 schemas, and `*.v1` JSON schemas follow semver. Deprecations warn for one
 minor version before removal. See [compatibility.md](compatibility.md).
 
