@@ -54,3 +54,25 @@ $ python3 -m pytest -q \
 Local `pytest -q --cov=src/lodestone --cov-fail-under=85`: 264 passed,
 91.65% coverage. `openspec validate add-pypi-release --strict` is valid.
 This change does not tag or upload.
+
+## Merge and archive
+
+PR: https://github.com/drkwv34/lodestone-kb/pull/24
+Head SHA: `4cc58589656c3e4d033090d977f32c30b969b6f6`
+PR CI: https://github.com/drkwv34/lodestone-kb/actions/runs/47011479262
+conclusion: success (10/10 jobs, including macOS)
+
+```text
+$ openspec validate add-pypi-release --strict
+Change 'add-pypi-release' is valid
+```
+
+Local `--no-ff` merge:
+
+```text
+Merge pull request #24 from drkwv34/feat/pypi-release
+```
+
+Merge SHA: `d8ebb7a0ae3d08b273d68e303aee6b50ddb672c1`
+Archive: `openspec/changes/archive/2026-12-03-add-pypi-release/`
+`openspec validate --all --strict`: 16 passed, 0 failed.
