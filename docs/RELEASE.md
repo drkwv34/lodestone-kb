@@ -4,8 +4,10 @@ Lodestone versions follow [PEP 440](https://packaging.python.org/en/latest/speci
 in package metadata and [semver](https://semver.org/) for public surfaces
 after the first `0.1.0` release. See [compatibility.md](compatibility.md).
 
-This candidate is **`0.1.0rc1`**. The annotated git tag is **`v0.1.0-rc1`**.
-Do not tag `v0.1.0` and do not publish to PyPI from this checklist.
+This tree is **`0.1.0rc1`**. The annotated git tag for that candidate is
+**`v0.1.0-rc1`**. Merging the trusted-publisher workflow does **not** tag,
+create a GitHub Release, or upload to PyPI. The first upload is a
+maintainer action.
 
 ## Versioning
 
@@ -20,7 +22,23 @@ Hatch reads the version from `__version__`. After `0.1.0`, breaking changes
 bump major (or the JSON schema suffix). Deprecations warn for one minor
 version before removal.
 
-## Cut a release candidate (already used for 0.1.0rc1)
+## Trusted publishing
+
+`.github/workflows/release.yml` runs on:
+
+- a push of a tag matching `v*`
+- a GitHub Release moving to **published**
+
+It builds sdist + wheel, opens a **draft** GitHub Release on tag pushes,
+and uploads to PyPI with `pypa/gh-action-pypi-publish` using OIDC
+(`id-token: write`) and GitHub environment `pypi`. A second run for the
+same version is skipped (`skip-existing`). Never put PyPI tokens in git.
+
+The pending trusted publisher is project `lodestone-kb`, owner `drkwv34`,
+repository `lodestone-kb`, workflow `release.yml`, environment `pypi`.
+See [decision 0014](decisions/0014-trusted-pypi-publish.md).
+
+## Cut a release (maintainer)
 
 1. All Must requirements green; evidence in `docs/evidence/<feature>.md`.
 2. `CHANGELOG.md` section matches what actually shipped.
@@ -28,33 +46,23 @@ version before removal.
 4. Merge to `main` with `git merge --no-ff` after green PR CI (including
    macOS). Archive the OpenSpec change as a direct commit on `main`.
 5. Wait for green push CI on that `main` commit, including macOS.
-6. Create an annotated tag on that commit:
+6. Set `__version__` if this cut is not the current string.
+7. Create an annotated tag on that commit and push it:
 
 ```sh
 git tag -a v0.1.0-rc1 -m "Lodestone 0.1.0rc1"
 git push origin v0.1.0-rc1
 ```
 
-The tag workflow (`.github/workflows/release.yml`) builds wheel + sdist,
-uploads artifacts, and opens a **draft** GitHub Release. It does **not**
-publish to PyPI.
-
-## Later: cut `v0.1.0` to PyPI (maintainer, not this candidate)
-
-1. Set `__version__` to `0.1.0` and add a `CHANGELOG.md` `0.1.0` section.
-2. Merge, wait for green `main` CI including macOS.
-3. Tag `v0.1.0` (annotated) and push the tag.
-4. Download the wheel and sdist from the draft GitHub Release.
-5. Publish with a trusted maintainer credential, for example:
+The tag triggers `release.yml`. Confirm the `pypi` environment job
+succeeds, then install with:
 
 ```sh
-python -m build
-twine upload dist/*
+pip install lodestone-kb
 ```
 
-or Trusted Publishing from a dedicated workflow that does not exist in
-this tree yet. Add that workflow only when a maintainer is ready to
-publish. Never put PyPI tokens in git.
+Publishing the draft GitHub Release re-runs the workflow; the PyPI job
+skips files that already exist.
 
 ## Verify a candidate locally
 

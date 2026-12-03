@@ -429,7 +429,7 @@ Performance design: all lanes are indexed SQL queries; candidate pool small (20)
 - **Compatibility**: semver for SDK, MCP tool schemas and JSON schemas (`*.v1`); breaking changes bump the schema suffix.
 
 ## 10. Deployment
-Distribution: `pip install lodestone-kb` (extras `[vec]`, `[bench]`, `[dev]`); entry points `lodestone` CLI. GitHub Actions: lint, type, test matrix, perf (non-blocking on macOS/Windows), build wheel, docs link check; release workflow builds artifacts on tag but **does not publish to PyPI automatically** (manual decision by the owner). No Docker needed; optional `Dockerfile` for MCP stdio use during docs and packaging.
+Distribution: `pip install lodestone-kb` (extras `[vec]`, `[bench]`, `[dev]`); entry points `lodestone` CLI. GitHub Actions: lint, type, test matrix, perf (non-blocking on macOS/Windows), build wheel, docs link check; `release.yml` builds artifacts on a `v*` tag or published GitHub Release and uploads them to PyPI with trusted publishing (OIDC, environment `pypi`). No Docker needed; optional `Dockerfile` for MCP stdio use during docs and packaging.
 
 ## 11. Architecture decision records
 
@@ -453,4 +453,4 @@ Distribution: `pip install lodestone-kb` (extras `[vec]`, `[bench]`, `[dev]`); e
 
 **ADR-010 Read-only MCP.** Reduces blast radius of prompt injection; writes happen only via CLI/SDK.
 
-**ADR-011 No automatic PyPI publishing.** Publishing is an irreversible public action; left to the owner.
+**ADR-011 Trusted PyPI publishing.** A `v*` tag or published GitHub Release is the irreversible public action. `release.yml` uploads with OIDC and environment `pypi`; see decision 0014.
