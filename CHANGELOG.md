@@ -47,6 +47,12 @@ after the first `0.1.0` release. See [docs/RELEASE.md](docs/RELEASE.md).
 
 ### Changed
 
+- File ingest commits 256 files per transaction. New single-section documents
+  bulk-insert records and FTS, aggregate `term_stats` in memory, and apply one
+  document-frequency upsert. Card-only updates no longer rebuild raw FTS.
+  Heuristic-card ingest of 20,000 `.txt` files measured 3029.522 records/s
+  with `embed.provider="none"`. NFR-002 stays at >= 200 records/s. Schema 5.
+  See [decision 0013](docs/decisions/0013-file-ingest-throughput.md).
 - `--explain` JSON uses `{lanes, rrf, decay_factor, rerank_score, final}`
   instead of flattening lane names onto the explain object.
 - Code chunker version is `code-v2`; the next `sync` rewrites stored `code`

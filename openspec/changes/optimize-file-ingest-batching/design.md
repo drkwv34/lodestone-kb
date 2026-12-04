@@ -41,13 +41,15 @@ transaction as the record.
    Alternative: a top-level `lodestone.lexical` package; rejected, it would need
    a new import-linter layer and duplicates `storage`.
 
-2. **Connection-scoped TEMP defer flag, not persisted meta.** `open_database`
-   creates `TEMP TABLE _lexical_batch(deferred INTEGER NOT NULL DEFAULT 0)`
-   with one row. Batch writers set `deferred=1` inside the writer transaction
-   and always restore `0` before commit. A killed process drops TEMP, so a
-   reconnect never stays deferred. Alternative: `meta.lexical_deferred`;
-   rejected because a crash between set and reset could skip FTS on later
-   writes.
+2. **Persisted one-row `lexical_batch` flag, flipped inside the writer
+   transaction.** SQLite persisted triggers resolve unqualified names in
+   `main`, so a TEMP table is invisible and raises `no such table:
+   main._lexical_batch`. Schema 5 creates `lexical_batch(deferred)` with a
+   single 0 row. Batch writers set `deferred=1` inside the same transaction as
+   the bulk inserts and restore `0` before commit; a kill rolls the flag back
+   with the batch. `open_database` also resets it to 0. Alternative: TEMP
+   table; rejected, triggers cannot see it. Alternative: `meta` key;
+   equivalent, a dedicated one-row table is simpler for the WHEN clause.
 
 3. **Schema 5 recreates triggers with `WHEN deferred=0` and splits UPDATEs.**
    Add `0005_batch_lexical.sql` (do not edit 0001–0004). Drop `records_ai`,
