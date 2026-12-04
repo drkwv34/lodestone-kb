@@ -136,3 +136,7 @@ $ openspec validate --all --strict
 Totals: 16 passed, 0 failed (16 items)
 ```
 
+Main post-archive push `46329fb`. CI:
+https://github.com/drkwv34/lodestone-kb/actions/runs/47244730119 — success, all 10 jobs
+including macOS. No cancelled jobs.
+
