@@ -9,7 +9,6 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from itertools import chain
 
-from lodestone.chunking import Chunk, code, markdown
 from lodestone.config import Chunks, Config, Source
 from lodestone.connectors.files import CODE_KINDS, RawItem
 from lodestone.connectors.plugins import connector_for
@@ -17,14 +16,21 @@ from lodestone.distill.apply import (
     CardStats,
     CardWork,
     bind_log,
-    commit_generated_card,
+    commit_generated_cards,
     contextualize_children,
     flush_cost_log,
     generate_card,
-    pending_card_work,
+    pending_card_work_many,
     requeue_embeddings,
 )
 from lodestone.distill.schema import Card
+from lodestone.ingest.batch import (
+    PreparedFile,
+    existing_parents,
+    file_digest,
+    insert_plain_docs,
+    prepare_file,
+)
 from lodestone.ingest.concurrency import map_bounded
 from lodestone.ingest.crash import maybe_crash
 from lodestone.ingest.embeddings import apply_embeddings
@@ -41,7 +47,7 @@ from lodestone.vectors.openai_compat import OpenAICompatEmbedder
 
 __all__ = ["CHUNKER_VERSION", "FILE_BATCH_SIZE", "SyncReport", "content_hash", "sync", "upsert"]
 
-FILE_BATCH_SIZE = 64
+FILE_BATCH_SIZE = 256
 
 
 @dataclass
@@ -57,10 +63,6 @@ class SyncReport:
     cards_llm: int = 0
     cards_heuristic: int = 0
     max_concurrency: int = 0
-
-
-def _single_section_covers_file(children: list[Chunk], text: str) -> bool:
-    return len(children) == 1 and children[0].start == 0 and children[0].end == len(text)
 
 
 def upsert(
@@ -81,15 +83,10 @@ def upsert(
     ).fetchone()
     if existing and existing[1] == digest and not existing[2]:
         return False, int(existing[0])
-    is_code = item.kind_hint in CODE_KINDS
-    outline = code.outline(item.text, item.kind_hint) if is_code else ""
-    children = (
-        code.chunk(item.text, item.kind_hint, item.title, cfg)
-        if is_code
-        else markdown.chunk(item.text, item.title, cfg)
-    )
-    if not is_code and _single_section_covers_file(children, item.text):
-        children = []
+    prepared = prepare_file(item, cfg, chunker_version=CHUNKER_VERSION)
+    children = prepared.children
+    is_code = prepared.is_code
+    outline = prepared.outline
     now = datetime.now(UTC).isoformat()
     updated = item.updated_at.isoformat()
 
@@ -173,13 +170,6 @@ def _bind_embed_log(embedder: Embedder | None, connection: sqlite3.Connection) -
     embedder.log = log
 
 
-def _needs_derived(connection: sqlite3.Connection, parent_id: int) -> bool:
-    row = connection.execute(
-        "SELECT derived_state FROM records WHERE id=?", (parent_id,)
-    ).fetchone()
-    return row is None or str(row[0]) != "ok"
-
-
 def _finish_derived(
     connection: sqlite3.Connection,
     parent_ids: list[int],
@@ -219,10 +209,11 @@ def _finish_derived_body(
 ) -> int:
     jobs: list[CardWork] = []
     with connection:
-        for parent_id in parent_ids:
-            jobs.extend(
-                pending_card_work(connection, parent_id, config, chat, stats, refresh=refresh_cards)
+        jobs.extend(
+            pending_card_work_many(
+                connection, parent_ids, config, chat, stats, refresh=refresh_cards
             )
+        )
     limit = config.llm.max_concurrency if config.llm is not None else 4
 
     def generate(work: CardWork) -> tuple[CardWork, Card, str]:
@@ -253,35 +244,51 @@ def _finish_derived_body(
             None,
         )
     )
-    pending = [
-        parent_id
-        for parent_id in parent_ids
-        if refresh_cards or _needs_derived(connection, parent_id)
-    ]
+    if refresh_cards:
+        pending = parent_ids
+    elif parent_ids:
+        placeholders = ",".join("?" * len(parent_ids))
+        pending = [
+            int(record_id)
+            for (record_id,) in connection.execute(
+                f"SELECT id FROM records WHERE derived_state!='ok' AND id IN ({placeholders})",  # noqa: S608
+                parent_ids,
+            )
+        ]
+    else:
+        pending = []
     if not jobs and not pending:
         return 0
     with connection:
         flush_cost_log(connection, stats)
-        for work, card, used in produced:
-            commit_generated_card(connection, work, card, used, config, stats)
+        commit_generated_cards(connection, produced, config, stats)
         targets = pending or parent_ids
-        for parent_id in targets:
-            contextualize_children(connection, parent_id, config, chat)
-            title_row = connection.execute(
-                "SELECT title FROM records WHERE id=?", (parent_id,)
-            ).fetchone()
-            refresh_burst_prefixes(connection, parent_id, str(title_row[0]) if title_row else "")
-            apply_embeddings(
-                connection,
-                embedder,
-                config.embed.source,
-                parent_id=parent_id,
-                batch_size=config.embed.batch_size,
+        if targets:
+            placeholders = ",".join("?" * len(targets))
+            rows = list(
+                connection.execute(
+                    f"SELECT id, kind, title FROM records WHERE id IN ({placeholders})",  # noqa: S608
+                    targets,
+                )
             )
-            connection.execute(
-                "UPDATE records SET derived_state='ok' WHERE id=? AND derived_state='pending'",
-                (parent_id,),
+            for record_id, kind, title in rows:
+                parent_id = int(record_id)
+                contextualize_children(connection, parent_id, config, chat)
+                if str(kind) == "thread":
+                    refresh_burst_prefixes(connection, parent_id, str(title))
+                if embedder is not None:
+                    apply_embeddings(
+                        connection,
+                        embedder,
+                        config.embed.source,
+                        parent_id=parent_id,
+                        batch_size=config.embed.batch_size,
+                    )
+            ok_sql = (
+                "UPDATE records SET derived_state='ok' WHERE derived_state='pending' "  # noqa: S608
+                f"AND id IN ({placeholders})"
             )
+            connection.execute(ok_sql, targets)
         flush_cost_log(connection, stats)
     return gate.max_seen if gate is not None else (1 if jobs else 0)
 
@@ -404,17 +411,35 @@ def _sync_source(
             return
         ids: list[int] = []
         with connection:
+            known = existing_parents(connection, source_id, [item.ext_id for item in pending_files])
+            now = datetime.now(UTC).isoformat()
+            plain: list[PreparedFile] = []
             for item in pending_files:
+                maybe_crash()
+                digest = file_digest(item, config.chunks, CHUNKER_VERSION)
+                row = known.get(item.ext_id)
+                if row and row[1] == digest and not row[2]:
+                    ids.append(row[0])
+                    report.unchanged += 1
+                    continue
+                if row is None and item.kind_hint not in CODE_KINDS:
+                    prepared = prepare_file(item, config.chunks, chunker_version=CHUNKER_VERSION)
+                    if not prepared.children:
+                        plain.append(prepared)
+                        continue
                 wrote, parent_id = upsert(
                     connection, source_id, item, config.chunks, autocommit=False
                 )
-                maybe_crash()
                 ids.append(parent_id)
                 if wrote:
                     report.processed += 1
                     changed = True
                 else:
                     report.unchanged += 1
+            if plain:
+                ids.extend(insert_plain_docs(connection, source_id, plain, now))
+                report.processed += len(plain)
+                changed = True
         pending_files.clear()
         finish(ids)
 

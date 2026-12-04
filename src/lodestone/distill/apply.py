@@ -9,6 +9,7 @@ import sqlite3
 import threading
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from typing import NamedTuple
 
 from lodestone.config import Config
 from lodestone.distill.heuristic import heuristic_card
@@ -29,6 +30,19 @@ class CardStats:
     cards_heuristic: int = 0
     pending_calls: list[tuple[str, ChatResult]] = field(default_factory=list)
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
+
+
+class _CardRow(NamedTuple):
+    record_id: int
+    kind: str
+    title: str
+    text: str
+    digest: str
+    stored: str | None
+    method: str | None
+    norm: str
+    metadata_json: str
+    key: str
 
 
 @dataclass(frozen=True)
@@ -86,43 +100,87 @@ def pending_card_work(
     *,
     refresh: bool = False,
 ) -> list[CardWork]:
-    if not config.cards.enabled:
+    return pending_card_work_many(connection, [parent_id], config, chat, stats, refresh=refresh)
+
+
+def pending_card_work_many(
+    connection: sqlite3.Connection,
+    parent_ids: list[int],
+    config: Config,
+    chat: Chat | None,
+    stats: CardStats,
+    *,
+    refresh: bool = False,
+) -> list[CardWork]:
+    if not parent_ids or not config.cards.enabled:
         return []
     model = chat.model if chat is not None else "heuristic"
     kinds = set(config.cards.kinds)
-    jobs: list[CardWork] = []
-    rows = connection.execute(
-        "SELECT id,kind,title,text,content_hash,card_json,card_method,norm_text,metadata_json "
-        "FROM records WHERE (id=? OR parent_id=?) AND tombstoned=0",
-        (parent_id, parent_id),
-    ).fetchall()
+    placeholders = ",".join("?" * len(parent_ids))
+    parent_sql = (
+        "SELECT id,kind,title,text,content_hash,card_json,card_method,norm_text,metadata_json "  # noqa: S608
+        "FROM records WHERE tombstoned=0 AND "
+        f"(id IN ({placeholders}) OR parent_id IN ({placeholders}))"
+    )
+    rows = connection.execute(parent_sql, (*parent_ids, *parent_ids)).fetchall()
+    candidates: list[_CardRow] = []
+    keys: list[str] = []
     for row in rows:
         record_id, kind, title, text, digest, stored, method, norm, metadata_json = row
         if kind not in kinds:
             continue
         key = cache_key(str(digest), config.cards.prompt_version, model)
+        keys.append(key)
+        candidates.append(
+            _CardRow(
+                int(record_id),
+                str(kind),
+                str(title),
+                str(text),
+                str(digest),
+                None if stored is None else str(stored),
+                None if method is None else str(method),
+                str(norm),
+                str(metadata_json or ""),
+                key,
+            )
+        )
+    cached_rows: dict[str, tuple[str, str]] = {}
+    if keys and not refresh:
+        key_placeholders = ",".join("?" * len(keys))
+        cached_rows = {
+            str(cache_key_value): (str(payload), str(used))
+            for cache_key_value, payload, used in connection.execute(
+                f"SELECT key, card_json, method FROM card_cache WHERE key IN ({key_placeholders})",  # noqa: S608
+                keys,
+            )
+        }
+    jobs: list[CardWork] = []
+    for candidate in candidates:
         if not refresh:
-            cached = connection.execute(
-                "SELECT card_json, method FROM card_cache WHERE key=?", (key,)
-            ).fetchone()
+            cached = cached_rows.get(candidate.key)
             if cached:
                 stats.cache_hits += 1
                 card = Card.model_validate_json(cached[0])
                 rendered = render_norm(card, config.cards.norm_format)
-                if stored == cached[0] and method == cached[1] and norm == rendered:
+                if (
+                    candidate.stored == cached[0]
+                    and candidate.method == cached[1]
+                    and candidate.norm == rendered
+                ):
                     continue
-                _write(connection, int(record_id), cached[0], str(cached[1]), rendered)
+                _write(connection, candidate.record_id, cached[0], str(cached[1]), rendered)
                 continue
         stats.cache_misses += 1
         jobs.append(
             CardWork(
-                record_id=int(record_id),
-                title=str(title),
-                text=str(text),
-                kind=str(kind),
-                digest=str(digest),
-                messages=_thread_messages(str(kind), str(metadata_json or "")),
-                key=key,
+                record_id=candidate.record_id,
+                title=candidate.title,
+                text=candidate.text,
+                kind=candidate.kind,
+                digest=candidate.digest,
+                messages=_thread_messages(candidate.kind, candidate.metadata_json),
+                key=candidate.key,
             )
         )
     return jobs
@@ -136,19 +194,39 @@ def commit_generated_card(
     config: Config,
     stats: CardStats,
 ) -> None:
-    payload = card.model_dump_json()
-    rendered = render_norm(card, config.cards.norm_format)
-    _write(connection, work.record_id, payload, used, rendered)
-    connection.execute(
+    commit_generated_cards(connection, [(work, card, used)], config, stats)
+
+
+def commit_generated_cards(
+    connection: sqlite3.Connection,
+    produced: list[tuple[CardWork, Card, str]],
+    config: Config,
+    stats: CardStats,
+) -> None:
+    if not produced:
+        return
+    now = datetime.now(UTC).isoformat()
+    record_rows: list[tuple[str, str, str, int]] = []
+    cache_rows: list[tuple[str, str, str, str]] = []
+    for work, card, used in produced:
+        payload = card.model_dump_json()
+        rendered = render_norm(card, config.cards.norm_format)
+        record_rows.append((payload, used, rendered, work.record_id))
+        cache_rows.append((work.key, payload, used, now))
+        if used == "llm":
+            stats.cards_llm += 1
+        else:
+            stats.cards_heuristic += 1
+    connection.executemany(
+        "UPDATE records SET card_json=?, card_method=?, norm_text=?, derived_state='ok' WHERE id=?",
+        record_rows,
+    )
+    connection.executemany(
         "INSERT INTO card_cache(key,card_json,method,created_at) VALUES(?,?,?,?) "
         "ON CONFLICT(key) DO UPDATE SET card_json=excluded.card_json,"
         "method=excluded.method,created_at=excluded.created_at",
-        (work.key, payload, used, datetime.now(UTC).isoformat()),
+        cache_rows,
     )
-    if used == "llm":
-        stats.cards_llm += 1
-    else:
-        stats.cards_heuristic += 1
 
 
 def apply_cards(
