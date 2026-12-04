@@ -100,3 +100,39 @@ Required test coverage of 85% reached. Total coverage: 91.76%
 $ openspec validate optimize-file-ingest-batching --strict
 Change 'optimize-file-ingest-batching' is valid
 ```
+
+PR [#25](https://github.com/drkwv34/lodestone-kb/pull/25) head `55af470`. CI:
+https://github.com/drkwv34/lodestone-kb/actions/runs/47242624241 — success, all 10 jobs
+(lint-type, test 3.11/3.12/3.13, macOS 3.12, Windows smoke, openspec, licenses, build, docker).
+
+Merged locally with `--no-ff` as Christian at `f3b0f55079a7477d6262c8ddc8e2d578521a3ba2`.
+Message: `Merge pull request #25 from drkwv34/perf/ingest-batch-throughput`.
+
+## OpenSpec (on main after archive)
+
+```text
+$ TZ=America/Guayaquil openspec archive optimize-file-ingest-batching --yes --skip-specs
+Task status: ✓ Complete
+Skipping spec updates (--skip-specs flag provided).
+Change 'optimize-file-ingest-batching' archived as '2026-12-03-optimize-file-ingest-batching'.
+
+$ openspec validate --all --strict
+✓ spec/beir-adapter
+✓ spec/bench-agentic-advise
+✓ spec/bench-formats-synth
+✓ spec/chunkers-sources
+✓ spec/docs-packaging
+✓ spec/fusion-search
+✓ spec/hardening
+✓ spec/lexical-search
+✓ spec/mcp-ask
+✓ spec/mcp-container
+✓ spec/providers-distillation
+✓ spec/repository-gates
+✓ spec/rerank-sdk-cli
+✓ spec/threads-bursts
+✓ spec/vector-lanes
+✓ spec/workspace-foundation
+Totals: 16 passed, 0 failed (16 items)
+```
+
