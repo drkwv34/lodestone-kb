@@ -6,7 +6,9 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
-SCHEMA_VERSION = 4
+from lodestone.storage.lexical import ensure_lexical_control
+
+SCHEMA_VERSION = 5
 MIGRATIONS = Path(__file__).parent / "migrations"
 
 
@@ -81,6 +83,9 @@ def open_database(path: Path) -> sqlite3.Connection:
         connection.execute("PRAGMA journal_mode=WAL")
         connection.execute("PRAGMA synchronous=NORMAL")
         migrate(connection)
+        ensure_lexical_control(connection)
+        if connection.in_transaction:
+            connection.commit()
     except (sqlite3.Error, StorageError):
         connection.close()
         raise

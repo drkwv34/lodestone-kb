@@ -69,15 +69,17 @@ def entities_of(
     skip = banned or set()
     found: list[str] = []
     seen: set[str] = set()
+    token_of: dict[str, str] = {}
     for match in CANDIDATE.finditer(text):
         raw = match.group(0)
-        tokens = tokenize(raw)
-        key = tokens[0] if tokens else raw.lower()
+        key = token_of.setdefault(raw, _token(raw))
         if key in seen or key in skip or len(raw) < 2:
             continue
         seen.add(key)
         found.append(raw)
-    return sorted(found, key=lambda term: -score(_token(term)))[:limit]
+    if len(found) <= 1:
+        return found[:limit]
+    return sorted(found, key=lambda term: -score(token_of[term]))[:limit]
 
 
 def _token(term: str) -> str:
