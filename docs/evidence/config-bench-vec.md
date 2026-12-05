@@ -129,8 +129,16 @@ Full default pytest: 274 passed, coverage 91.80% (>= 85%).
 
 ## PR head CI
 
-Pending until the pull request is opened.
+- PR: https://github.com/drkwv34/lodestone-kb/pull/27
+- Head SHA: `7cc9115d4f5105ef5b1df5d119264905a5b10647`
+- Run: https://github.com/drkwv34/lodestone-kb/actions/runs/47461699011
+- Conclusion: success (10/10 jobs, including macOS 3.12)
 
 ## Merge and archive
 
-Pending until local `--no-ff` merge and `openspec archive`.
+- Merge: `17bae807208e3ba9dc2512fb053064bde45fd9a8`
+  `Merge pull request #27 from drkwv34/cursor/fix-cli-config-bench-vec-345a`
+- Archive: `openspec/changes/archive/2026-12-05-fix-config-bench-and-vec-notice`
+- `openspec validate --all --strict` on main after archive: 16 passed, 0 failed
+
+Main post-archive CI is recorded after the push.
