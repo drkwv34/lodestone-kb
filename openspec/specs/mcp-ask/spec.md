@@ -74,6 +74,10 @@ The system SHALL implement "FR-053": `ask` runs planner then parallel executor t
 - **THEN** the answer has `insufficient_evidence` true, a refusal string, no
   citations, and `search` of the same token still returns those vec hits
 
+#### Scenario: Writable ask logs chat calls
+- **WHEN** `ask` completes a synthesis round on a writable database
+- **THEN** `llm_log` contains a row for each chat call with tokens, latency, and model
+
 ### Requirement: FR-054 planner validation and fallback
 The system SHALL implement "FR-054": the planner receives a compact catalog
 (projects, sources, kinds, counts, date ranges, top terms) and returns JSON
@@ -135,3 +139,10 @@ When usable evidence exists and chat is missing or the chat provider fails,
 - **THEN** the CLI exits 3, the payload names `provider_unavailable`, a
   partial evidence packet is included, and answer text does not contain
   retrieved snippets
+
+### Requirement: Ask cost log respects read-only MCP
+Ask SHALL insert `llm_log` rows for each chat call when the SQLite connection is writable. The MCP server SHALL keep opening the database read-only and SHALL NOT fail a retrieval tool because `llm_log` cannot be written.
+
+#### Scenario: Read-only database skips llm_log
+- **WHEN** ask or MCP uses a read-only SQLite connection
+- **THEN** no `llm_log` insert is attempted that would raise, and MCP tools still succeed

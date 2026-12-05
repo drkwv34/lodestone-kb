@@ -76,6 +76,38 @@ CLI after the fix: `ask --provider fake` then `cost` reports `total.calls` 2
 ## PR head CI
 
 - PR: https://github.com/drkwv34/lodestone-kb/pull/26
-- Head SHA: `ca903d22e03cee35d7fce7afb1e4ded8d0044c56`
-- Run: https://github.com/drkwv34/lodestone-kb/actions/runs/47459809279
+- Head SHA: `37351539ed8a96ee6c88bfa4116b187606f29e51`
+- Run: https://github.com/drkwv34/lodestone-kb/actions/runs/47460183800
 - Conclusion: success (10/10 jobs, including `test (macos-latest, 3.12)`)
+- Earlier implementation SHA `ca903d22e03cee35d7fce7afb1e4ded8d0044c56` was also
+  success: https://github.com/drkwv34/lodestone-kb/actions/runs/47459809279
+
+## Merge
+
+```text
+$ git merge --no-ff cursor/fix-ask-llm-cost-log-345a -m "Merge pull request #26 from drkwv34/cursor/fix-ask-llm-cost-log-345a"
+Merge made by the 'ort' strategy.
+```
+
+Merge commit: `984b6f236c8a533d084a1d3e0fc67d6cf9b32d70`
+Author and committer: Christian Agila `<87576768+drkwv34@users.noreply.github.com>`
+Message is exactly one line: `Merge pull request #26 from drkwv34/cursor/fix-ask-llm-cost-log-345a`
+
+## Archive (on main)
+
+```text
+$ openspec archive log-ask-llm-cost --yes
+Task status: ✓ Complete
+
+Specs to update:
+  mcp-ask: update
+  providers-distillation: update
+Applying changes to openspec/specs/mcp-ask/spec.md:
+  + 1 added
+  ~ 1 modified
+Applying changes to openspec/specs/providers-distillation/spec.md:
+  ~ 1 modified
+Totals: + 1, ~ 2, - 0, → 0
+Specs updated successfully.
+Change 'log-ask-llm-cost' archived as '2026-12-05-log-ask-llm-cost'.
+```
