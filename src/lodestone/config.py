@@ -272,12 +272,19 @@ def load_config(path: Path) -> Config:
         raise ConfigError(f"Cannot read configuration: {path}") from None
 
 
+def secret_field(name: object) -> bool:
+    """True for api keys, secrets, and *token* fields except chunk-size keys."""
+    key = str(name).lower()
+    if key == "chars_per_token" or key.endswith("_tokens"):
+        return False
+    return bool(re.search(r"key|token|secret", key))
+
+
 def redact(value: object) -> object:
     """Recursively redact key/token/secret fields without looking up any environment values."""
     if isinstance(value, dict):
         return {
-            key: "[REDACTED]" if re.search(r"key|token|secret", str(key), re.I) else redact(item)
-            for key, item in value.items()
+            key: "[REDACTED]" if secret_field(key) else redact(item) for key, item in value.items()
         }
     if isinstance(value, list):
         return [redact(item) for item in value]
