@@ -111,3 +111,10 @@ Totals: + 1, ~ 2, - 0, → 0
 Specs updated successfully.
 Change 'log-ask-llm-cost' archived as '2026-12-05-log-ask-llm-cost'.
 ```
+
+Archive commit: `b97043a20d72a75356124a41ea91903581012cf5`
+
+Main post-archive CI: https://github.com/drkwv34/lodestone-kb/actions/runs/47460655647
+Conclusion: success (10/10 jobs, including `test (macos-latest, 3.12)`; none cancelled).
+
+`$ openspec validate --all --strict` on main: 16 passed, 0 failed.
