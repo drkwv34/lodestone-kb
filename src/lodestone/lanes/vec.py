@@ -10,7 +10,7 @@ from typing import Literal
 from lodestone.lanes.fts import Hit
 from lodestone.lanes.result import SearchResult
 from lodestone.lanes.scope import Scope, clauses
-from lodestone.storage.embeddings import matching_count
+from lodestone.storage.embeddings import kind_count, matching_count
 from lodestone.vectors.backends import BruteForceBackend, SqliteVecBackend, sqlite_vec_available
 from lodestone.vectors.embedder import Embedder
 
@@ -43,12 +43,14 @@ def search(
     embed_kinds = VEC_KINDS[lane]
     matched = matching_count(connection, embedder.model, embedder.dim, embed_kinds)
     if matched == 0:
-        total = connection.execute("SELECT count(*) FROM embeddings").fetchone()
-        if total and int(total[0]) > 0:
+        lane_rows = kind_count(connection, embed_kinds)
+        if lane_rows > 0:
             notice = f"{lane} skipped: embeddings model/dim mismatch; reindex --lanes vec"
-        else:
-            notice = f"{lane} skipped: embeddings unavailable"
-        return SearchResult([], [notice], lane)
+            return SearchResult([], [notice], lane)
+        total = connection.execute("SELECT count(*) FROM embeddings").fetchone()
+        if not total or int(total[0]) == 0:
+            return SearchResult([], [f"{lane} skipped: embeddings unavailable"], lane)
+        return SearchResult([], [], lane)
     filters = scope or Scope(
         sources=sources, kinds=kinds, authors=authors, since=since, until=until, metadata=metadata
     )

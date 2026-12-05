@@ -47,3 +47,15 @@ def matching_count(
         ).fetchone()
         total += int(row[0]) if row else 0
     return total
+
+
+def kind_count(connection: sqlite3.Connection, kinds: tuple[str, ...]) -> int:
+    total = 0
+    for kind in kinds:
+        row = connection.execute(
+            "SELECT count(*) FROM embeddings e JOIN records r ON r.id=e.record_id "
+            "WHERE r.tombstoned=0 AND e.kind=?",
+            (kind,),
+        ).fetchone()
+        total += int(row[0]) if row else 0
+    return total

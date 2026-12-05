@@ -20,6 +20,7 @@ from lodestone.bench.strategies import DEFAULT_CONTEXT_BUDGET
 from lodestone.bench.synth import generate
 from lodestone.config import ConfigError, load_config
 from lodestone.providers import FakeLLM, make_chat
+from lodestone.providers.offline import offline_scope
 
 bench_app = typer.Typer(no_args_is_help=True, help="Offline RAG-strategy benchmark.")
 
@@ -27,6 +28,13 @@ bench_app = typer.Typer(no_args_is_help=True, help="Offline RAG-strategy benchma
 def _fail(action: str, extra: BaseException) -> None:
     typer.echo(f"{action} error: {extra}", err=True)
     raise typer.Exit(1) from None
+
+
+def _inherit_offline(ctx: typer.Context, offline: bool) -> bool:
+    source = ctx.get_parameter_source("offline")
+    if source is not None and source.name == "COMMANDLINE":
+        return offline
+    return bool((ctx.find_root().obj or {}).get("offline") or offline)
 
 
 @bench_app.command("synth")
@@ -83,6 +91,7 @@ def generate_cmd(
 
 @bench_app.command("run")
 def run_cmd(
+    ctx: typer.Context,
     corpus: Annotated[Path, typer.Option("--corpus")],
     out: Annotated[Path, typer.Option("--out")],
     evalset: Annotated[Path | None, typer.Option("--evalset")] = None,
@@ -93,20 +102,23 @@ def run_cmd(
     context_budget: Annotated[
         int, typer.Option("--context-budget", min=1)
     ] = DEFAULT_CONTEXT_BUDGET,
+    offline: Annotated[bool, typer.Option("--offline")] = False,
 ) -> None:
     """Validate evalset.v1, run strategies offline, and write report files."""
+    offline = _inherit_offline(ctx, offline)
     eval_path = evalset or (corpus / "evalset.jsonl")
     try:
-        run = run_bench(
-            corpus=corpus,
-            evalset=eval_path,
-            out=out,
-            strategies=strategies,
-            k=k,
-            judge=judge,
-            reps=reps,
-            context_budget=context_budget,
-        )
+        with offline_scope(offline):
+            run = run_bench(
+                corpus=corpus,
+                evalset=eval_path,
+                out=out,
+                strategies=strategies,
+                k=k,
+                judge=judge,
+                reps=reps,
+                context_budget=context_budget,
+            )
         write_report(out, run=asdict(run))
     except EvalsetError as extra:
         typer.echo(str(extra), err=True)
