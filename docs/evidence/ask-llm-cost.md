@@ -75,7 +75,7 @@ CLI after the fix: `ask --provider fake` then `cost` reports `total.calls` 2
 
 ## PR head CI
 
-- PR: (filled after open)
-- Head SHA: (filled after push)
-- Run: (filled after CI)
-- Conclusion: (filled after CI)
+- PR: https://github.com/drkwv34/lodestone-kb/pull/26
+- Head SHA: `ca903d22e03cee35d7fce7afb1e4ded8d0044c56`
+- Run: https://github.com/drkwv34/lodestone-kb/actions/runs/47459809279
+- Conclusion: success (10/10 jobs, including `test (macos-latest, 3.12)`)
