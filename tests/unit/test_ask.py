@@ -10,7 +10,7 @@ from lodestone.config import load_config
 from lodestone.providers.chat import ChatResult
 from lodestone.providers.fake import FakeLLM
 from lodestone.sdk import Lodestone
-from lodestone.storage.db import open_readonly
+from lodestone.storage.db import open_database, open_readonly
 from tests.helpers import synced_workspace
 
 
@@ -137,6 +137,42 @@ def test_fr_053_sdk_ask_with_fake_provider(tmp_path: Path) -> None:
     if not answer.insufficient_evidence:
         assert answer.citations
         assert all(label.startswith("E") for label in answer.citations)
+
+
+def test_fr_026_ask_writable_logs_llm_and_readonly_skips(tmp_path: Path) -> None:
+    config_path = synced_workspace(tmp_path)
+    config = load_config(config_path)
+    kb = Lodestone(config, offline=True)
+    chat = FakeLLM()
+    writable = open_database(config.workspace.db_path)
+    try:
+        answer = run_ask(
+            "Why does restore stall?",
+            config=config,
+            connection=writable,
+            handler=kb._dispatch,
+            chat=chat,
+            max_rounds=1,
+        )
+        writable.commit()
+        count = writable.execute("SELECT COUNT(*) FROM llm_log").fetchone()
+        assert count is not None
+        assert int(count[0]) > 0
+        assert answer.cost.in_tokens > 0
+    finally:
+        writable.close()
+    readonly = open_readonly(config.workspace.db_path)
+    try:
+        run_ask(
+            "Why does restore stall?",
+            config=config,
+            connection=readonly,
+            handler=kb._dispatch,
+            chat=FakeLLM(),
+            max_rounds=1,
+        )
+    finally:
+        readonly.close()
 
 
 def test_fr_055_adversarial_sufficiency_terminates(tmp_path: Path) -> None:

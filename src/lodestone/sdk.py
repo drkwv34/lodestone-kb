@@ -12,7 +12,7 @@ from lodestone.experts import Expert
 from lodestone.fusion.packet import Evidence
 from lodestone.ingest.pipeline import SyncReport
 from lodestone.lanes.fts import LaneName
-from lodestone.storage.db import open_readonly
+from lodestone.storage.db import open_database, open_readonly
 from lodestone.storage.queries import query_log_enabled
 from lodestone.workspace import (
     get_workspace,
@@ -278,7 +278,9 @@ class Lodestone:
 
         guarded = self._offline or self._config.offline
         token = query_log_enabled.set(False) if self._readonly else None
-        connection = open_readonly(self._config.workspace.db_path)
+        path = self._config.workspace.db_path
+        connection = open_readonly(path) if self._readonly else open_database(path)
+        chat = None
         try:
             chat = make_chat(self._config, provider, offline=guarded)
             result = run_ask(
@@ -290,7 +292,12 @@ class Lodestone:
                 project=project,
                 max_rounds=max_rounds,
             )
+            if not self._readonly:
+                connection.commit()
         finally:
+            closer = getattr(chat, "close", None)
+            if callable(closer):
+                closer()
             connection.close()
             if token is not None:
                 query_log_enabled.reset(token)

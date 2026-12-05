@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import sqlite3
 from collections.abc import Callable
+from contextlib import suppress
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -12,8 +13,9 @@ from lodestone.ask.executor import EvidenceItem, execute_calls, normalise
 from lodestone.ask.planner import build_catalog, fallback_plan, plan_calls
 from lodestone.ask.sufficiency import REFUSAL_TEXT, check_sufficiency, supporting_items
 from lodestone.ask.synthesis import synthesise
-from lodestone.config import Config
+from lodestone.config import Config, Prices
 from lodestone.providers.chat import ChatResult, ProviderError, estimate_tokens
+from lodestone.storage.costs import log_call, usd
 
 Dispatcher = Callable[[str, dict[str, Any]], Any]
 
@@ -44,6 +46,37 @@ def _add_cost(cost: AskCost, result: ChatResult | None) -> None:
     cost.out_tokens += result.out_tokens or estimate_tokens(result.text)
 
 
+def _bind_chat_log(chat: Any | None, connection: sqlite3.Connection) -> None:
+    if chat is None:
+        return
+    previous = getattr(chat, "log", None)
+
+    def log(op: str, result: ChatResult) -> None:
+        try:
+            log_call(
+                connection,
+                op=op,
+                model=result.model,
+                in_tokens=result.in_tokens,
+                out_tokens=result.out_tokens,
+                latency_ms=result.latency_ms,
+                ok=result.ok,
+            )
+            connection.commit()
+        except sqlite3.Error:
+            with suppress(sqlite3.Error):
+                connection.rollback()
+        if callable(previous):
+            previous(op, result)
+
+    chat.log = log
+
+
+def _price(config: Config, cost: AskCost) -> None:
+    table = config.llm.prices if config.llm is not None else Prices()
+    cost.usd = usd(cost.in_tokens, cost.out_tokens, table)
+
+
 def run_ask(
     question: str,
     *,
@@ -55,6 +88,7 @@ def run_ask(
     max_rounds: int | None = None,
 ) -> AskAnswer:
     rounds_limit = max_rounds or config.ask.max_rounds
+    _bind_chat_log(chat, connection)
     catalog = build_catalog(connection, config)
     plan, planned = plan_calls(question, catalog, chat)
     cost = AskCost()
@@ -76,6 +110,7 @@ def run_ask(
         logged.append(list(calls))
         collected = supporting_items(normalise(collected + execute_calls(calls, handler)))
         if not collected:
+            _price(config, cost)
             return AskAnswer(
                 text=REFUSAL_TEXT,
                 citations=[],
@@ -103,6 +138,7 @@ def run_ask(
             first = dict(calls[0].get("args") or {})
             first["query"] = query
             calls[0]["args"] = first
+    _price(config, cost)
     return AskAnswer(
         text=draft,
         citations=citations,
