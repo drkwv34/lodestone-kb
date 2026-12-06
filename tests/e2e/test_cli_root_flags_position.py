@@ -1,44 +1,44 @@
 # SPDX-License-Identifier: Apache-2.0
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
+from typer.main import get_command
 
+from lodestone.cli import app
 from tests.e2e.test_lexical_cli import command
 from tests.helpers import synced_workspace
 
 FLAGS = ("json", "offline", "project", "db")
+ANSI = re.compile(r"\x1b\[[0-9;]*m")
 
 
 def subcommands_from_help() -> list[str]:
+    names = list(get_command(app).commands)
+    assert names
+    for required in ("who-knows", "recent", "cost", "stats"):
+        assert required in names, names
+    return names
+
+
+def test_fr_051_help_lists_every_subcommand() -> None:
+    env = {**os.environ, "NO_COLOR": "1", "FORCE_COLOR": "0", "TERM": "dumb"}
     result = subprocess.run(
         ["lodestone", "--help"],  # noqa: S607
         check=False,
         capture_output=True,
         text=True,
+        env=env,
     )
     assert result.returncode == 0, result.stderr
-    names: list[str] = []
-    in_commands = False
-    for line in result.stdout.splitlines():
-        if "Commands" in line and "─" in line:
-            in_commands = True
-            continue
-        if in_commands and "╰" in line:
-            break
-        if not in_commands:
-            continue
-        match = re.match(r"│ ([a-z][a-z0-9-]*)  ", line)
-        if match:
-            names.append(match.group(1))
-    assert names, result.stdout
-    for required in ("who-knows", "recent", "cost", "stats"):
-        assert required in names, names
-    return names
+    text = ANSI.sub("", result.stdout)
+    for name in subcommands_from_help():
+        assert re.search(rf"\b{re.escape(name)}\b", text), name
 
 
 def leaf_args(name: str, workspace: Path) -> list[str]:
