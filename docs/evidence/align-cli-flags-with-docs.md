@@ -2,6 +2,7 @@
 
 Branch: `fix/cli-flag-placement`.
 OpenSpec change: `align-cli-flags-with-docs`.
+PR: https://github.com/drkwv34/lodestone-kb/pull/28
 Base: `76954f9cb47a7bee06bcc003536106e17c9a3f83` (main).
 
 `examples/slack_export_to_jsonl.py` accepts `-o` as an alias of `--out`.
