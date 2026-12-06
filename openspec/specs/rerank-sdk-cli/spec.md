@@ -50,6 +50,13 @@ The system SHALL implement "FR-051" for non-bench, non-MCP, non-ask commands: `s
   runs in a synced workspace
 - **THEN** each invocation exits 0
 
+#### Scenario: Root flags after every subcommand
+- **WHEN** each subcommand listed by `lodestone --help` runs in a synced
+  workspace with `--json`, `--offline`, `--project NAME`, or `--db PATH`
+  after the subcommand, using a fixture invocation that exits
+- **THEN** each invocation exits 0 and stdout plus stderr match the same
+  flag given before the subcommand
+
 ### Requirement: FR-043 who-knows
 The system SHALL implement "FR-043": `who_knows(topic)` ranks authors by in-scope records matching the topic, weighted by recency and burst or reaction presence, and returns the top 5 with example record ids.
 

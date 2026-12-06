@@ -9,6 +9,10 @@ Base: `76954f9cb47a7bee06bcc003536106e17c9a3f83` (main).
 Root `--json`, `--offline`, `--project`, and `--db` are accepted after every
 subcommand through `InheritingTyper` / `attach_root_flags`.
 
+PR-head SHA: `a576fc78201416275845d5b3ecbdc9f3938be85a`.
+PR CI: https://github.com/drkwv34/lodestone-kb/actions/runs/47592768599 (success, all 10 jobs).
+Merge: `5f0bf69393734e1883a8e9a7d9b784b5fe1b48a3`.
+
 ## OpenSpec (on the PR head, before archive)
 
 ```text
@@ -17,6 +21,34 @@ $ openspec --version
 
 $ openspec validate align-cli-flags-with-docs --strict
 Change 'align-cli-flags-with-docs' is valid
+```
+
+## OpenSpec (on main, after archive)
+
+```text
+$ openspec archive align-cli-flags-with-docs --yes --skip-specs
+Task status: ✓ Complete
+Skipping spec updates (--skip-specs flag provided).
+Change 'align-cli-flags-with-docs' archived as '2026-12-05-align-cli-flags-with-docs'.
+
+$ openspec validate --all --strict
+✓ spec/beir-adapter
+✓ spec/bench-agentic-advise
+✓ spec/bench-formats-synth
+✓ spec/chunkers-sources
+✓ spec/docs-packaging
+✓ spec/fusion-search
+✓ spec/hardening
+✓ spec/lexical-search
+✓ spec/mcp-ask
+✓ spec/mcp-container
+✓ spec/providers-distillation
+✓ spec/repository-gates
+✓ spec/rerank-sdk-cli
+✓ spec/threads-bursts
+✓ spec/vector-lanes
+✓ spec/workspace-foundation
+Totals: 16 passed, 0 failed (16 items)
 ```
 
 ## Tests on base (must fail)
@@ -74,39 +106,81 @@ Full suite: 340 passed, 6 deselected, coverage 91.85%.
 
 ```text
 $ python3 examples/slack_export_to_jsonl.py tests/fixtures/slack_export -o threads.jsonl
-slack_exit:0
+exit:0
 
 $ lodestone who-knows ERR_MANIFEST_TIMEOUT --offline --json
 {"people": []}
-who_after:0
+exit:0
 
 $ lodestone --offline --json who-knows ERR_MANIFEST_TIMEOUT
 {"people": []}
-who_before:0
+exit:0
 
 $ lodestone recent --offline --limit 1
-1. docs/note.md [doc] 2026-12-06T01:16:42.656041+00:00
-recent_after:0
+1. wiki/nested/keep.txt [doc] 2026-12-05T01:55:40.351563+00:00
+exit:0
 
 $ lodestone --offline recent --limit 1
-1. docs/note.md [doc] 2026-12-06T01:16:42.656041+00:00
-recent_before:0
+1. wiki/nested/keep.txt [doc] 2026-12-05T01:55:40.351563+00:00
+exit:0
 
 $ lodestone cost --offline
-{ "operations": [], "total": { "calls": 0, ... }, "prices": { ... } }
-cost_after:0
+{
+  "operations": [],
+  "total": {
+    "calls": 0,
+    "in_tokens": 0,
+    "out_tokens": 0,
+    "ok": 0,
+    "latency_ms": 0,
+    "usd": 0.0
+  },
+  "prices": {
+    "input": 0.0,
+    "output": 0.0,
+    "as_of": null
+  }
+}
+exit:0
 
 $ lodestone --offline cost
-{ "operations": [], "total": { "calls": 0, ... }, "prices": { ... } }
-cost_before:0
+{
+  "operations": [],
+  "total": {
+    "calls": 0,
+    "in_tokens": 0,
+    "out_tokens": 0,
+    "ok": 0,
+    "latency_ms": 0,
+    "usd": 0.0
+  },
+  "prices": {
+    "input": 0.0,
+    "output": 0.0,
+    "as_of": null
+  }
+}
+exit:0
 
 $ lodestone stats --json
-{ "records": 1, "sources": 1, "schema_version": 5, "query_log": 4, "store_queries": false }
-stats_after:0
+{
+  "records": 4,
+  "sources": 1,
+  "schema_version": 5,
+  "query_log": 4,
+  "store_queries": false
+}
+exit:0
 
 $ lodestone --json stats
-{ "records": 1, "sources": 1, "schema_version": 5, "query_log": 4, "store_queries": false }
-stats_before:0
+{
+  "records": 4,
+  "sources": 1,
+  "schema_version": 5,
+  "query_log": 4,
+  "store_queries": false
+}
+exit:0
 ```
 
 ## Local gates
