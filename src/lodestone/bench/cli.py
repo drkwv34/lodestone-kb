@@ -18,11 +18,12 @@ from lodestone.bench.report import deterministic_body, write_report
 from lodestone.bench.runner import load_run, run_bench
 from lodestone.bench.strategies import DEFAULT_CONTEXT_BUDGET
 from lodestone.bench.synth import generate
+from lodestone.cli_flags import InheritingTyper
 from lodestone.config import ConfigError, load_config
 from lodestone.providers import FakeLLM, make_chat
 from lodestone.providers.offline import offline_scope
 
-bench_app = typer.Typer(no_args_is_help=True, help="Offline RAG-strategy benchmark.")
+bench_app = InheritingTyper(no_args_is_help=True, help="Offline RAG-strategy benchmark.")
 
 
 def _fail(action: str, extra: BaseException) -> None:

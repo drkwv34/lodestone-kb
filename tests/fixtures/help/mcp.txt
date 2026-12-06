@@ -7,6 +7,8 @@
 │ --config   -c      <path>  Path to lodestone.toml. [default: lodestone.toml] │
 │ --offline          <bool>                                                    │
 │ --db               <path>  Override workspace.db_path.                       │
+│ --json             <bool>                                                    │
+│ --project          <str>                                                     │
 │ --help             <bool>  Show this message and exit.                       │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 
