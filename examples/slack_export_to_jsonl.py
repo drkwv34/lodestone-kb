@@ -96,7 +96,7 @@ def convert_message(raw: object, users: dict[str, str]) -> tuple[str, dict[str, 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("export_dir", type=Path, help="Slack export root (users.json + channels)")
-    parser.add_argument("--out", type=Path, help="Write JSONL here; default stdout")
+    parser.add_argument("-o", "--out", type=Path, help="Write JSONL here; default stdout")
     args = parser.parse_args(argv)
     root = args.export_dir
     if not root.is_dir():

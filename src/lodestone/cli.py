@@ -14,6 +14,7 @@ from rich.console import Console
 from rich.text import Text
 
 from lodestone.bench.cli import bench_app
+from lodestone.cli_flags import InheritingTyper
 from lodestone.cli_support import (
     Caught,
     ConfigOption,
@@ -50,8 +51,8 @@ from lodestone.workspace import (
 
 configure_logging()
 
-app = typer.Typer(no_args_is_help=True, help="Lodestone local knowledge workspace.")
-config_app = typer.Typer(no_args_is_help=True)
+app = InheritingTyper(no_args_is_help=True, help="Lodestone local knowledge workspace.")
+config_app = InheritingTyper(no_args_is_help=True)
 app.add_typer(config_app, name="config")
 
 
@@ -70,7 +71,7 @@ def _root(
     ctx.obj = {"json": json_output, "offline": offline, "project": project, "db": db}
 
 
-source_app = typer.Typer(no_args_is_help=True)
+source_app = InheritingTyper(no_args_is_help=True)
 app.add_typer(source_app, name="source")
 source_app.command("add")(source_add_command)
 source_app.command("list")(sources_list_command)

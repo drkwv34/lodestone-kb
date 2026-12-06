@@ -82,8 +82,11 @@ Shipped CLI: `init`, `doctor`, `config show`, `source add/list/remove/sync`,
 and embeddings. Hash embedder is deterministic and **not semantic**.
 
 Root flags `--json`, `--offline`, `--project`, and `--db` may appear before or
-after the subcommand; a local option wins. `--db` overrides
-`workspace.db_path`. See [CLI flags](docs/cli.md).
+after every subcommand (`lodestone stats --json`,
+`lodestone who-knows TOPIC --offline`); a local option wins. Commands that do
+not use a flag still accept it with no extra effect. `mcp` accepts the flags
+after the name; use `lodestone mcp --help` to check without starting the stdio
+server. `--db` overrides `workspace.db_path`. See [CLI flags](docs/cli.md).
 
 Guides: [concepts](docs/concepts.md) · [connectors](docs/connectors.md) ·
 [CLI](docs/cli.md) · [MCP](docs/mcp.md) · [bench](docs/bench.md) ·
