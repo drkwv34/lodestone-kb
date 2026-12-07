@@ -143,3 +143,53 @@ def test_readme_documents_pip_install_lodestone_kb() -> None:
     assert "automatic pypi publishing" not in lowered
     assert "not on pypi" not in lowered
     assert "nothing is uploaded to pypi" not in lowered
+
+
+def _release_verify_candidate_shell_block(text: str) -> str:
+    heading = "## Verify a candidate locally"
+    start = text.find(heading)
+    assert start >= 0, heading
+    rest = text[start:]
+    fence = rest.find("```")
+    assert fence >= 0, heading
+    body_start = rest.find("\n", fence)
+    assert body_start >= 0, heading
+    body_end = rest.find("```", body_start + 1)
+    assert body_end >= 0, heading
+    return rest[body_start + 1 : body_end]
+
+
+def _pip_install_provides_build(line: str) -> bool:
+    stripped = line.strip()
+    if not stripped.startswith("pip install"):
+        return False
+    if "python -m build" in stripped:
+        return False
+    if "dist/" in stripped:
+        return False
+    tokens = stripped.replace("'", "").replace('"', "")
+    if "build" in tokens.split() or tokens.rstrip().endswith(" build"):
+        return True
+    return ".[dev" in stripped or "[dev]" in stripped
+
+
+def test_release_verify_candidate_installs_build() -> None:
+    release = (ROOT / "docs/RELEASE.md").read_text(encoding="utf-8")
+    block = _release_verify_candidate_shell_block(release)
+    lines = [
+        line.strip()
+        for line in block.splitlines()
+        if line.strip() and not line.strip().startswith("#")
+    ]
+    build_indexes = [index for index, line in enumerate(lines) if "python -m build" in line]
+    assert build_indexes, block
+    preceding = lines[: build_indexes[0]]
+    assert any(_pip_install_provides_build(line) for line in preceding), block
+    assert "lodestone_kb-0.1.0rc1-py3-none-any.whl" in block
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    contributing = (ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8")
+    assert "pip install -e '.[vec]'" in readme
+    assert "pip install -e '.[dev,vec]'" in contributing
+    assert "python -m build" in contributing
+    assert "[dev]" in readme and "build" in readme
+    assert "[dev]" in contributing and "build" in contributing

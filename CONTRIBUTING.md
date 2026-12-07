@@ -20,6 +20,10 @@ pytest -q --cov=src/lodestone --cov-report=term-missing --cov-fail-under=85
 python -m build
 ```
 
+The `[dev]` extra includes `build`, so `python -m build` works after that
+install. A README `[vec]` venv needs `pip install build` first; see
+[docs/RELEASE.md](docs/RELEASE.md).
+
 Name tests with the requirement ID (`test_fr_001_...`). No paid APIs in tests.
 Network tests are opt-in (`pytest -m network`). Performance tests are opt-in
 (`pytest -m perf`). Keep modules at or below 500 lines and use SPDX Apache-2.0
