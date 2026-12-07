@@ -120,6 +120,7 @@ Merge pull request #29 from drkwv34/docs/release-build-prereqs
 ```
 
 Merge SHA: `9878b0df60d5575bfe3bf44fdaeb13b037f6c810`
-Archive: `openspec/changes/archive/2026-12-07-document-release-build-prereqs/`
+Archive: 
+Archive SHA: `openspec/changes/archive/2026-12-07-document-release-build-prereqs/`
 This change does not tag or upload.
 
