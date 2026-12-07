@@ -100,3 +100,26 @@ $ openspec --version
 $ openspec validate document-release-build-prereqs --strict
 Change 'document-release-build-prereqs' is valid
 ```
+
+## Merge and archive
+
+PR: https://github.com/drkwv34/lodestone-kb/pull/29
+Head SHA: `b7ff81b6bad0d6d402b142a315f3a4ed9142e0e7`
+PR CI: https://github.com/drkwv34/lodestone-kb/actions/runs/47728043765
+conclusion: success (10/10 jobs, including macOS)
+
+```text
+$ openspec validate document-release-build-prereqs --strict
+Change 'document-release-build-prereqs' is valid
+```
+
+Local `--no-ff` merge:
+
+```text
+Merge pull request #29 from drkwv34/docs/release-build-prereqs
+```
+
+Merge SHA: `9878b0df60d5575bfe3bf44fdaeb13b037f6c810`
+Archive: `openspec/changes/archive/2026-12-07-document-release-build-prereqs/`
+This change does not tag or upload.
+
