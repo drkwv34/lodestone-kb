@@ -89,6 +89,8 @@ $ lodestone --version
 Wheel file: `dist/lodestone_kb-0.1.0rc1-py3-none-any.whl`.
 Each command in the skipped-docker block exited 0.
 
+PR: https://github.com/drkwv34/lodestone-kb/pull/29
+
 ## OpenSpec (on the PR head, before archive)
 
 ```text
