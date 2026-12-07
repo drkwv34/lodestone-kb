@@ -68,8 +68,15 @@ skips files that already exist.
 
 ```sh
 lodestone --version
+pip install build
 python -m build
 pip install dist/lodestone_kb-0.1.0rc1-py3-none-any.whl
 lodestone --version
 docker build -t lodestone-mcp:0.1.0rc1 .
 ```
+
+A clone installed with `pip install -e '.[vec]'` (README) does not include
+the `build` module. `pip install build` supplies it. The `[dev]` extra in
+`pyproject.toml` also includes `build`, so a CONTRIBUTING venv already has
+it. The wheel name stays `lodestone_kb-0.1.0rc1-py3-none-any.whl`. Skip
+`docker build` if Docker is not installed.

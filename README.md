@@ -38,6 +38,10 @@ python -m venv .venv
 pip install -e '.[vec]'   # sqlite-vec extra is optional
 ```
 
+The `[dev]` extra includes the `build` package used by
+`python -m build`. A `[vec]` clone can `pip install build` instead. See
+[CONTRIBUTING.md](CONTRIBUTING.md) and [docs/RELEASE.md](docs/RELEASE.md).
+
 Then, in any directory:
 
 ```sh
