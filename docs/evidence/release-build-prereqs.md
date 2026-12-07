@@ -122,5 +122,8 @@ Merge pull request #29 from drkwv34/docs/release-build-prereqs
 Merge SHA: `9878b0df60d5575bfe3bf44fdaeb13b037f6c810`
 Archive: `openspec/changes/archive/2026-12-07-document-release-build-prereqs/`
 Archive SHA: `183585f6ac2c42528ea099f236b35b61481fb10b`
+`openspec validate --all --strict`: 16 passed, 0 failed.
+Main post-archive CI: https://github.com/drkwv34/lodestone-kb/actions/runs/47728647836
+conclusion: success (10/10 jobs, including macOS, head `2c867447446e93f396db84a59bf19b16b99aba51`)
 This change does not tag or upload.
 
